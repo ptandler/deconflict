@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.1] - 2026-12-04
+
 ### Added
+- Rust release workflow builds Linux, macOS and Windows binaries on `v*` tags and attaches them to a GitHub Release; prerelease tags automatically become GitHub prereleases.
 - Experimental Rust library modules for cache, media metadata and external tool discovery.
 - Rust CLI scan progress reuses the previous successful file-count estimate, labels discovery and conflict-analysis counts, and separates timings/counters from the current path on interactive terminals.
 - Rust interactive resolve reports content differences, file metadata, analysis notes and recommendations before prompting for an action.

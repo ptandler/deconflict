@@ -369,6 +369,14 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - Test: column width follows cell widths and clamps to available space.
 - Validation: fmt, clippy and all Rust tests green.
 
+**Release pipeline and 0.3.0-rc.1 — prepared, awaiting tag push**
+- User decision recorded 2026-12-04: convert the unpublished `0.3.0` to `0.3.0-rc.1`; release tags may point at the `wip/rust-cli` branch, so no merge to `main` is required.
+- Implementation: reusable `ci.yml` (`workflow_call`), new `release.yml` with CI gate, cross-OS release builds and one checksummed GitHub Release job, and stable-tag guards on crates.io/PyPI jobs in `publish.yml`.
+- Version bumped in `Cargo.toml`, `Cargo.lock`, `python/pyproject.toml`, `python/uv.lock`, README and AGENTS.md.
+- CHANGELOG moves current work under `0.3.0-rc.1`; README documents prerelease vs stable publishing.
+- Validation: fmt, clippy, Rust tests and executable contract green; workflow YAML parsed locally where possible.
+- Pending: push branch and `v0.3.0-rc.1` tag to trigger the first GitHub prerelease.
+
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
 - Config, commands and progress are separate concerns with explicit interfaces.
