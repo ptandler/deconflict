@@ -1,6 +1,6 @@
 [package]
 name = "deconflict"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 edition = "2021"
 description = "Interactive resolver for conflicted-copy sync files"
 license = "MIT"
@@ -34,3 +34,4 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 portable-pty = "0.9"
 tempfile = "3"
+vt100 = "0.18.1"

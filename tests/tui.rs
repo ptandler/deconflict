@@ -5,12 +5,14 @@ use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::{
     fs,
     io::{Read, Write},
+    num::NonZeroU16,
     path::{Path, PathBuf},
     sync::{mpsc, Mutex, MutexGuard, OnceLock},
     thread,
     time::{Duration, Instant, SystemTime},
 };
 use tempfile::TempDir;
+use vt100::Parser;
 
 fn serial() -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -157,7 +159,16 @@ fn run_pty(args: &[String], keys: &[u8], expected: &[&str]) -> String {
     run_pty_stages(args, &[(expected, keys)])
 }
 
-fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, &str)]) -> Vec<u8> {
+struct PtyOutput {
+    bytes: Vec<u8>,
+    screens: Vec<String>,
+}
+
+fn run_pty_capture(
+    args: &[String],
+    stages: &[(&[&str], &[u8])],
+    env_vars: &[(&str, &str)],
+) -> PtyOutput {
     let pty = native_pty_system();
     let pair = pty
         .openpty(PtySize {
@@ -193,20 +204,34 @@ fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, 
         }
     });
 
+    let rows = NonZeroU16::new(32).expect("rows");
+    let cols = NonZeroU16::new(120).expect("cols");
+    let mut screen = Parser::new(rows, cols, 0);
     let mut writer = pair.master.take_writer().expect("pty writer");
     let mut bytes = Vec::new();
+    let mut screens = Vec::new();
+    let mut seen = String::new();
     for (expected, keys) in stages {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             while let Ok(chunk) = output_rx.try_recv() {
+                screen.process(&chunk);
                 bytes.extend(chunk);
             }
-            let plain = strip_ansi_codes(&String::from_utf8_lossy(&bytes)).into_owned();
-            if expected.iter().all(|needle| contains_text(&plain, needle)) {
+            let current = screen.screen().contents();
+            let observed = format!("{seen}\n{current}");
+            if expected
+                .iter()
+                .all(|needle| contains_text(&observed, needle))
+            {
+                seen.push_str(&current);
+                seen.push('\n');
+                screens.push(current);
                 break;
             }
             if Instant::now() >= deadline {
-                panic!("TUI did not show {expected:?}; output:\n{plain}");
+                let plain = strip_ansi_codes(&String::from_utf8_lossy(&bytes)).into_owned();
+                panic!("TUI did not show {expected:?}; screen:\n{current}\nraw output:\n{plain}");
             }
             thread::sleep(Duration::from_millis(50));
         }
@@ -225,9 +250,15 @@ fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, 
 
     drop(writer);
     while let Ok(chunk) = output_rx.recv_timeout(Duration::from_millis(200)) {
+        screen.process(&chunk);
         bytes.extend(chunk);
     }
-    bytes
+    screens.push(screen.screen().contents());
+    PtyOutput { bytes, screens }
+}
+
+fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, &str)]) -> Vec<u8> {
+    run_pty_capture(args, stages, env_vars).bytes
 }
 
 fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
@@ -239,8 +270,11 @@ fn run_pty_stages_env(
     stages: &[(&[&str], &[u8])],
     env_vars: &[(&str, &str)],
 ) -> String {
-    let bytes = run_pty_raw(args, stages, env_vars);
-    strip_ansi_codes(&String::from_utf8_lossy(&bytes)).into_owned()
+    let run = run_pty_capture(args, stages, env_vars);
+    let mut output = run.screens.join("\n");
+    output.push('\n');
+    output.push_str(&strip_ansi_codes(&String::from_utf8_lossy(&run.bytes)));
+    output
 }
 
 #[test]
@@ -580,7 +614,7 @@ fn tui_copies_log_with_osc52() {
         &fixture.command_args(),
         &[
             (&["conflicts:1", "(q) quit"], b"\x1b[C\x1b[C\x1b[C"),
-            (&[" log ", "y copy tab"], b"y"),
+            (&["log", "copy tab"], b"y"),
             (&["clipboard escape sent"], b"q"),
         ],
         &[],

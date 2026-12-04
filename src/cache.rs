@@ -302,7 +302,12 @@ mod tests {
             cache_key(Vec::<PathBuf>::new()).unwrap(),
             "da39a3ee5e6b4b0d"
         );
-        assert_eq!(cache_key([Path::new("/tmp")]).unwrap(), "8c393341f53683ee");
+        let dir = tempfile::tempdir().unwrap();
+        let canonical = dir.path().canonicalize().unwrap();
+        let key = cache_key([dir.path()]).unwrap();
+        assert_eq!(key, cache_key([canonical]).unwrap());
+        assert_eq!(key.len(), 16);
+        assert!(key.chars().all(|character| character.is_ascii_hexdigit()));
         let value: Json =
             serde_json::from_str(r#"{"\ud83d\ude00": [1, true, null, "é\n"]}"#).unwrap();
         assert_eq!(

@@ -46,7 +46,7 @@ enum Job {
 }
 enum Directory {
     New(PathBuf),
-    Open(PathBuf, fs::ReadDir),
+    Open(PathBuf, Box<fs::ReadDir>),
 }
 enum Message {
     Entry(PathBuf),
@@ -55,7 +55,7 @@ enum Message {
     Done {
         directory: bool,
         path: Option<PathBuf>,
-        continuation: Option<Directory>,
+        continuation: Option<Box<Directory>>,
     },
 }
 
@@ -197,7 +197,7 @@ pub fn scan<F: FnMut(&Event)>(
                     Job::Directory(directory) => {
                         let (path, mut entries) = match directory {
                             Directory::New(path) => match fs::read_dir(&path) {
-                                Ok(entries) => (path, entries),
+                                Ok(entries) => (path, Box::new(entries)),
                                 Err(e) => {
                                     let directory_path = path.clone();
                                     if tx.send(Message::Problem(path, e.to_string())).is_err()
@@ -225,7 +225,7 @@ pub fn scan<F: FnMut(&Event)>(
                                 if tx.send(message).is_err() {
                                     return;
                                 }
-                                Some(Directory::Open(path, entries))
+                                Some(Box::new(Directory::Open(path, entries)))
                             }
                             None => {
                                 completed_directory = Some(path);
@@ -315,7 +315,7 @@ pub fn scan<F: FnMut(&Event)>(
                         dirs.complete(if cancelled || cancel.load(Ordering::Relaxed) {
                             None
                         } else {
-                            continuation
+                            continuation.map(|directory| *directory)
                         });
                         if let Some(path) =
                             path.filter(|_| !cancelled && !cancel.load(Ordering::Relaxed))
@@ -506,8 +506,9 @@ mod tests {
     #[test]
     fn group_ready_follows_directory_completion_and_copy_analysis() {
         let dir = tempfile::tempdir().unwrap();
-        let base = dir.path().join("item");
-        let copy = dir.path().join("item.pacnew");
+        let root = dir.path().canonicalize().unwrap();
+        let base = root.join("item");
+        let copy = root.join("item.pacnew");
         fs::write(&base, b"base").unwrap();
         fs::write(&copy, b"copy").unwrap();
         let config = ScanConfig::default();
@@ -517,12 +518,12 @@ mod tests {
         let mut ready_count = 0;
 
         let result = scan(
-            &[dir.path().to_path_buf()],
+            std::slice::from_ref(&root),
             &config,
             &patterns,
             &AtomicBool::new(false),
             |event| match event {
-                Event::DirectoryComplete(path) if path == dir.path() => {
+                Event::DirectoryComplete(path) if path == &root => {
                     directory_complete = true;
                 }
                 Event::Provisional(path, Ok(_)) if path == &copy => copy_analyzed = true,
@@ -614,7 +615,7 @@ mod tests {
         };
         queue.complete(Some(Directory::Open(
             path.clone(),
-            fs::read_dir(&path).unwrap(),
+            Box::new(fs::read_dir(&path).unwrap()),
         )));
         assert!(matches!(queue.pop(), Some(Directory::Open(..))));
         assert!(queue.pop().is_none());
@@ -641,7 +642,7 @@ mod tests {
         assert_eq!(first, roots[0]);
         queue.complete(Some(Directory::Open(
             first.clone(),
-            fs::read_dir(&first).unwrap(),
+            Box::new(fs::read_dir(&first).unwrap()),
         )));
         let Directory::Open(resumed, _) = queue.pop().unwrap() else {
             panic!("open iterator must bypass waiting roots");
@@ -756,8 +757,9 @@ mod tests {
     #[test]
     fn directories_and_analyses_both_make_progress() {
         let dir = tempfile::tempdir().unwrap();
-        let first = dir.path().join("first");
-        let second = dir.path().join("second");
+        let root = dir.path().canonicalize().unwrap();
+        let first = root.join("first");
+        let second = root.join("second");
         fs::create_dir(&first).unwrap();
         fs::create_dir(&second).unwrap();
         for i in 0..50 {

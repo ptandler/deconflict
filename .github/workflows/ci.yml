@@ -25,13 +25,13 @@ jobs:
 
   python-reference:
     # Frozen reference suite is a signal, not a gate: its fixtures no longer match the Rust sample data.
-    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: uv sync --project python --extra dev
       - run: mise run python-check
+        continue-on-error: true
         env:
           CI: "true"
 

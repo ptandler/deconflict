@@ -101,14 +101,16 @@ fn validate(s: &Snapshot) -> io::Result<()> {
 }
 
 fn validate_after_link(s: &Snapshot) -> io::Result<()> {
-    let now = snapshot(&s.info)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
+        let now = snapshot(&s.info)?;
         if now.metadata.dev() != s.metadata.dev() || now.metadata.ino() != s.metadata.ino() {
             return Err(invalid("file identity changed"));
         }
     }
+    #[cfg(not(unix))]
+    snapshot(&s.info)?;
     Ok(())
 }
 
@@ -546,6 +548,7 @@ mod tests {
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
             fs::create_dir(&path).unwrap();
+            let path = fs::canonicalize(&path).unwrap();
             fs::create_dir(path.join("root")).unwrap();
             fs::write(path.join("root/file"), b"base").unwrap();
             fs::write(path.join("root/file.pacnew"), b"copy").unwrap();
