@@ -398,6 +398,7 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - The TUI fixture now opens files writable before setting timestamps; all 18 TUI tests pass locally.
 - `v0.3.0-rc.6` passed Linux and macOS, including the PTY feedback fix. Windows PTY integration still receives no bytes from ConPTY, so its 17 PTY cases each time out; the TUI unit tests and non-TTY contract do pass.
 - Mark PTY-driven integration tests ignored on Windows with the harness limitation recorded, then retry as `v0.3.0-rc.7`.
+- `v0.3.0-rc.7` passed local formatting, Clippy, all 176 Rust tests, release build and executable contract (7 passed, 1 skipped). Pushed as `eacca26` and tagged; GitHub run [47368708363](https://github.com/ptandler/deconflict/actions/runs/47368708363) passed all checks and release builds; Windows ignored the 17 PTY-driven TUI tests and passed the remaining suite.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
