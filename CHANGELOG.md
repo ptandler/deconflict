@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.7] - 2026-12-04
+
+### Fixed
+- Windows CI ignores PTY-driven TUI tests because its ConPTY harness produces no output.
+
 ## [0.3.0-rc.6] - 2026-12-04
 
 ### Fixed

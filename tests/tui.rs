@@ -284,6 +284,10 @@ fn run_pty_stages_env(
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_renders_conflicts_and_quits_when_scan_is_done_in_dry_run() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -310,6 +314,10 @@ fn tui_renders_conflicts_and_quits_when_scan_is_done_in_dry_run() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_records_skip_before_applying() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -323,6 +331,10 @@ fn tui_records_skip_before_applying() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_applies_recorded_keep_base_in_real_run() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -351,6 +363,10 @@ fn tui_applies_recorded_keep_base_in_real_run() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn quit_cancels_without_writes() {
     let _serial = serial();
     let fixture = Fixture::large();
@@ -363,6 +379,10 @@ fn quit_cancels_without_writes() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn ctrl_c_exits_tui() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -378,6 +398,10 @@ fn ctrl_c_exits_tui() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_without_conflicts_starts_on_log_tab_and_offers_quit() {
     let _serial = serial();
     let fixture = Fixture::empty();
@@ -398,6 +422,10 @@ fn tui_without_conflicts_starts_on_log_tab_and_offers_quit() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_h_opens_keyboard_shortcuts() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -417,6 +445,10 @@ fn tui_h_opens_keyboard_shortcuts() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_question_mark_lists_commands() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -436,6 +468,10 @@ fn tui_question_mark_lists_commands() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_question_mark_lists_executable_commands() {
     let _serial = serial();
     let fixture = Fixture::with_diff_tool();
@@ -455,6 +491,10 @@ fn tui_question_mark_lists_executable_commands() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_group_list_shows_file_count() {
     let _serial = serial();
     let fixture = Fixture::three();
@@ -469,6 +509,10 @@ fn tui_group_list_shows_file_count() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_diff_uses_selected_file() {
     let _serial = serial();
     let fixture = Fixture::three();
@@ -491,6 +535,10 @@ fn tui_diff_uses_selected_file() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_files_tab_shows_selected_file_relations() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -518,6 +566,10 @@ fn tui_files_tab_shows_selected_file_relations() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_arrow_keys_switch_tabs() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -538,6 +590,10 @@ fn tui_arrow_keys_switch_tabs() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_file_detail_shows_analysis_findings() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -563,6 +619,10 @@ fn tui_file_detail_shows_analysis_findings() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_tool_launch_switches_to_details() {
     let _serial = serial();
     let fixture = Fixture::with_diff_tool();
@@ -583,6 +643,10 @@ fn tui_tool_launch_switches_to_details() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn kitty_acks_do_not_record_keep_copy_decisions() {
     let _serial = serial();
     let fixture = Fixture::with_images();
@@ -613,6 +677,10 @@ fn kitty_acks_do_not_record_keep_copy_decisions() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_copies_log_with_osc52() {
     let _serial = serial();
     let fixture = Fixture::new();

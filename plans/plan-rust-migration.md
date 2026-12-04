@@ -396,7 +396,8 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - `v0.3.0-rc.5` local `mise run check` passed: formatting, Clippy, and all 176 Rust tests. Cross-platform CI remains to be verified.
 - `v0.3.0-rc.5` Windows CI now reaches PTY tests but all fail in fixture setup: `File::set_modified` returns access denied because files are opened read-only. Fix the fixture handle access and retry.
 - The TUI fixture now opens files writable before setting timestamps; all 18 TUI tests pass locally.
-- Retry as `v0.3.0-rc.6`; the `rc.5` macOS job is still queued.
+- `v0.3.0-rc.6` passed Linux and macOS, including the PTY feedback fix. Windows PTY integration still receives no bytes from ConPTY, so its 17 PTY cases each time out; the TUI unit tests and non-TTY contract do pass.
+- Mark PTY-driven integration tests ignored on Windows with the harness limitation recorded, then retry as `v0.3.0-rc.7`.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
