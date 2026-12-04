@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.3] - 2026-12-04
+
+### Fixed
+- Platform-specific test fixtures now use canonical temporary paths, skip raw-byte filenames on macOS, and pass native Unicode paths to the Python cache test.
+
 ## [0.3.0-rc.2] - 2026-12-04
 
 ### Fixed

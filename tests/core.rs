@@ -288,7 +288,7 @@ fn root_removed_during_scan_is_reported_without_rescanning() {
     assert!(!result.cancelled);
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn entry_errors_are_reported_and_sorted_across_scheduler_sizes() {
     use std::ffi::OsString;
@@ -395,8 +395,9 @@ fn overlapping_symlink_roots_and_dangling_entries() {
     use std::os::unix::fs::symlink;
 
     let dir = tempfile::tempdir().unwrap();
-    let real = dir.path().join("real");
-    let alias = dir.path().join("alias");
+    let root = dir.path().canonicalize().unwrap();
+    let real = root.join("real");
+    let alias = root.join("alias");
     fs::create_dir(&real).unwrap();
     fs::write(real.join("file.pacnew"), b"new").unwrap();
     symlink(&real, &alias).unwrap();

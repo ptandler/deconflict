@@ -320,42 +320,43 @@ mod tests {
     fn python_cache_unicode_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let project = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let first_path = dir.path().join("café").join("😀file");
+        let second_path = dir.path().join("日本").join("😺");
         let script = r#"
 import sys
 from pathlib import Path
 from deconflict.cache import FileCache
 c = FileCache(sys.argv[1], 'python')
-c.put(Path('/café/😀\nfile'), 9007199254740993, 1234.125, 'hash-é😀', True)
+c.put(Path(sys.argv[2]), 9007199254740993, 1234.125, 'hash-é😀', True)
 c.save()
 "#;
         let status = Command::new("python3")
             .env("PYTHONPATH", project.join("python/src"))
             .args(["-c", script])
             .arg(dir.path())
+            .arg(&first_path)
             .status()
             .unwrap();
         assert!(status.success());
         let mut cache = FileCache::new(dir.path(), "python", false);
-        let entry = cache
-            .get(Path::new("/café/😀\nfile"), 9007199254740993, 1234.125)
-            .unwrap();
+        let entry = cache.get(&first_path, 9007199254740993, 1234.125).unwrap();
         assert_eq!(entry["sha"], "hash-é😀");
-        cache
-            .put(Path::new("/日本/😺"), 42, 4.5, "rust-λ", false)
-            .unwrap();
+        cache.put(&second_path, 42, 4.5, "rust-λ", false).unwrap();
         cache.save().unwrap();
         let check = r#"
 import sys
 from pathlib import Path
 from deconflict.cache import FileCache
 c = FileCache(sys.argv[1], 'python')
-assert c.get(Path('/café/😀\nfile'), 9007199254740993, 1234.125)['sha'] == 'hash-é😀'
-assert c.get(Path('/日本/😺'), 42, 4.5)['sha'] == 'rust-λ'
+assert c.get(Path(sys.argv[2]), 9007199254740993, 1234.125)['sha'] == 'hash-é😀'
+assert c.get(Path(sys.argv[3]), 42, 4.5)['sha'] == 'rust-λ'
 "#;
         assert!(Command::new("python3")
             .env("PYTHONPATH", project.join("python/src"))
             .args(["-c", check])
             .arg(dir.path())
+            .arg(&first_path)
+            .arg(&second_path)
             .status()
             .unwrap()
             .success());

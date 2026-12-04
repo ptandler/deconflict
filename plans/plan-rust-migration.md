@@ -385,7 +385,10 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - Validation: fmt, clippy, all Rust tests (78 lib + 46 binary + 7 cache + 12 cli + 14 core + 1 resolve + 18 PTY = 176), release build and executable contract (7 passed, 1 skipped) green.
 - User decision recorded 2026-12-04: retry the prerelease as `v0.3.0-rc.2` after checks pass; the retry tag must match the package version.
 - Retry `v0.3.0-rc.2`: versions aligned; `mise run check`, locked Rust tests/build, release build and executable contract passed (176 Rust tests; 7 contract passed, 1 skipped). The frozen Python suite had 69 failures and 84 passes from its known fixture mismatch; it remains explicitly non-gating in CI.
-- Commit and push the checked changes with `v0.3.0-rc.2` for cross-platform GitHub validation.
+- `v0.3.0-rc.2` was pushed: Linux passed; macOS failed on invalid UTF-8 filenames and `/var` resolving to `/private/var`; Windows failed because the Python cache test used POSIX path strings.
+- Fix platform-specific test fixtures: run raw-byte filename coverage on Linux only, canonicalize the symlink test root, and pass native Unicode paths to Python.
+- `v0.3.0-rc.3` local validation passed: `mise run check` (176 Rust tests), locked Rust tests/build, release build, and executable contract (7 passed, 1 skipped). The Python reference remains non-gating due to its known fixture mismatch.
+- Commit and push `v0.3.0-rc.3` for macOS/Windows GitHub validation.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "deconflict"
-version = "0.3.0rc2"
+version = "0.3.0rc3"
 description = "Frozen Python reference for deconflict (Rust is now the main implementation)."
 readme = "README.md"
 requires-python = ">=3.11"
