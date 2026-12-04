@@ -39,10 +39,14 @@ impl Fixture {
         fs::write(&base, "shared\nbase\n").expect("base");
         fs::write(&copy, "shared\ncopy with extra content\n").expect("copy");
         let older = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
-        fs::File::open(&base)
+        fs::File::options()
+            .write(true)
+            .open(&base)
             .and_then(|file| file.set_modified(older))
             .expect("set base mtime");
-        fs::File::open(&copy)
+        fs::File::options()
+            .write(true)
+            .open(&copy)
             .and_then(|file| file.set_modified(older + Duration::from_secs(3600)))
             .expect("set copy mtime");
         let config = temp.path().join("config.toml");

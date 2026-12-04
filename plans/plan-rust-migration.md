@@ -394,7 +394,9 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - `v0.3.0-rc.4` GitHub run: Linux and executable contract passed; macOS failed `tui_tool_launch_switches_to_details` because the PTY assertion missed transient launch feedback; the test now checks emitted terminal output and passes locally.
 - Windows resolver tests passed; `help_maps_actions_to_their_commands` failed because `/bin/echo` is unavailable on Windows. The fixture now uses the current test executable as its configured audio tool and passes locally.
 - `v0.3.0-rc.5` local `mise run check` passed: formatting, Clippy, and all 176 Rust tests. Cross-platform CI remains to be verified.
-- Commit, push, and tag `v0.3.0-rc.5` for another cross-platform retry.
+- `v0.3.0-rc.5` Windows CI now reaches PTY tests but all fail in fixture setup: `File::set_modified` returns access denied because files are opened read-only. Fix the fixture handle access and retry.
+- The TUI fixture now opens files writable before setting timestamps; all 18 TUI tests pass locally.
+- Retry as `v0.3.0-rc.6`; the `rc.5` macOS job is still queued.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
