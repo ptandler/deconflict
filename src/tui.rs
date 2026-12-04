@@ -1,6 +1,7 @@
 //! Full-screen Ratatui frontend. Process startup/dispatch stays in `main.rs`.
 
 mod app;
+mod clipboard;
 mod images;
 mod session;
 mod views;
@@ -184,6 +185,13 @@ fn event_loop(
             .draw(|frame| views::draw(frame, app, session, config, tools))
             .map_err(|error| format!("cannot draw TUI: {error}"))?;
         emit_inline_images(terminal, app, session)?;
+
+        if let Some(text) = app.take_clipboard() {
+            match clipboard::write_osc52(&text) {
+                Ok(()) => app.push_log("clipboard escape sent for active tab (OSC 52)"),
+                Err(error) => app.push_log(format!("clipboard failed: {error}")),
+            }
+        }
 
         if let Some((base, commands)) = app.take_pending_tool() {
             let capture_output = !commands.is_empty()

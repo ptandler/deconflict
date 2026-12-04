@@ -6,11 +6,18 @@ use std::{
     fs,
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{mpsc, Mutex, MutexGuard, OnceLock},
     thread,
     time::{Duration, Instant, SystemTime},
 };
 use tempfile::TempDir;
+
+fn serial() -> MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+}
 
 struct Fixture {
     temp: TempDir,
@@ -88,6 +95,19 @@ impl Fixture {
         fixture
     }
 
+    fn with_images() -> Self {
+        let fixture = Self::empty();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("sample-files/img");
+        for entry in fs::read_dir(source).expect("sample images") {
+            let source = entry.expect("sample image").path();
+            if source.is_file() {
+                let name = source.file_name().expect("sample image name");
+                fs::copy(&source, fixture.root.join(name)).expect("copy sample image");
+            }
+        }
+        fixture
+    }
+
     fn large() -> Self {
         let fixture = Self::new();
         for index in 0..4000 {
@@ -137,7 +157,7 @@ fn run_pty(args: &[String], keys: &[u8], expected: &[&str]) -> String {
     run_pty_stages(args, &[(expected, keys)])
 }
 
-fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
+fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, &str)]) -> Vec<u8> {
     let pty = native_pty_system();
     let pair = pty
         .openpty(PtySize {
@@ -151,6 +171,9 @@ fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
     command.args(args);
     command.env("TERM", "xterm-256color");
     command.env("NO_COLOR", "1");
+    for (key, value) in env_vars {
+        command.env(*key, *value);
+    }
     let mut child = pair.slave.spawn_command(command).expect("spawn TUI");
     drop(pair.slave);
 
@@ -204,11 +227,25 @@ fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
     while let Ok(chunk) = output_rx.recv_timeout(Duration::from_millis(200)) {
         bytes.extend(chunk);
     }
+    bytes
+}
+
+fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
+    run_pty_stages_env(args, stages, &[])
+}
+
+fn run_pty_stages_env(
+    args: &[String],
+    stages: &[(&[&str], &[u8])],
+    env_vars: &[(&str, &str)],
+) -> String {
+    let bytes = run_pty_raw(args, stages, env_vars);
     strip_ansi_codes(&String::from_utf8_lossy(&bytes)).into_owned()
 }
 
 #[test]
 fn tui_renders_conflicts_and_quits_when_scan_is_done_in_dry_run() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let mut args = fixture.command_args();
     args.push("--dry-run".into());
@@ -234,6 +271,7 @@ fn tui_renders_conflicts_and_quits_when_scan_is_done_in_dry_run() {
 
 #[test]
 fn tui_records_skip_before_applying() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let mut args = fixture.command_args();
     args.push("--dry-run".into());
@@ -246,6 +284,7 @@ fn tui_records_skip_before_applying() {
 
 #[test]
 fn tui_applies_recorded_keep_base_in_real_run() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = run_pty(
         &fixture.command_args(),
@@ -273,6 +312,7 @@ fn tui_applies_recorded_keep_base_in_real_run() {
 
 #[test]
 fn quit_cancels_without_writes() {
+    let _serial = serial();
     let fixture = Fixture::large();
     let output = run_pty(&fixture.command_args(), b"q", &["deconflict", "(q) quit"]);
     assert!(contains_text(&output, "quit"), "output:\n{output}");
@@ -284,6 +324,7 @@ fn quit_cancels_without_writes() {
 
 #[test]
 fn ctrl_c_exits_tui() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let mut args = fixture.command_args();
     args.push("--dry-run".into());
@@ -298,6 +339,7 @@ fn ctrl_c_exits_tui() {
 
 #[test]
 fn tui_without_conflicts_starts_on_log_tab_and_offers_quit() {
+    let _serial = serial();
     let fixture = Fixture::empty();
     let output = run_pty(
         &fixture.command_args(),
@@ -317,6 +359,7 @@ fn tui_without_conflicts_starts_on_log_tab_and_offers_quit() {
 
 #[test]
 fn tui_h_opens_keyboard_shortcuts() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = run_pty_stages(
         &fixture.command_args(),
@@ -335,6 +378,7 @@ fn tui_h_opens_keyboard_shortcuts() {
 
 #[test]
 fn tui_question_mark_lists_commands() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = run_pty_stages(
         &fixture.command_args(),
@@ -353,6 +397,7 @@ fn tui_question_mark_lists_commands() {
 
 #[test]
 fn tui_question_mark_lists_executable_commands() {
+    let _serial = serial();
     let fixture = Fixture::with_diff_tool();
     let output = run_pty_stages(
         &fixture.command_args(),
@@ -371,6 +416,7 @@ fn tui_question_mark_lists_executable_commands() {
 
 #[test]
 fn tui_group_list_shows_file_count() {
+    let _serial = serial();
     let fixture = Fixture::three();
     let output = run_pty(
         &fixture.command_args(),
@@ -384,12 +430,13 @@ fn tui_group_list_shows_file_count() {
 
 #[test]
 fn tui_diff_uses_selected_file() {
+    let _serial = serial();
     let fixture = Fixture::three();
     let output = run_pty_stages(
         &fixture.command_args(),
         &[
             (&["(b) keep both", "(q) quit"], b"\t"),
-            (&["file detail", "content:base"], b"\x1b[B\x1b[B"),
+            (&["content:base"], b"\x1b[B\x1b[B"),
             (&["size:↑12B"], b"d"),
             (&["--- ", "+++ ", "second copy"], b"\x03"),
         ],
@@ -405,6 +452,7 @@ fn tui_diff_uses_selected_file() {
 
 #[test]
 fn tui_files_tab_shows_selected_file_relations() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = run_pty_stages(
         &fixture.command_args(),
@@ -412,12 +460,7 @@ fn tui_files_tab_shows_selected_file_relations() {
             (&["(b) keep both", "(q) quit"], b"m"),
             (&["field", "#0note", "modified"], b"\t"),
             (
-                &[
-                    "file detail",
-                    "content:base",
-                    "selectacopytocomparewith#0",
-                    "(↑19B)",
-                ],
+                &["content:base", "selectacopytocomparewith#0", "(↑19B)"],
                 b"\x1b[B",
             ),
             (
@@ -426,24 +469,28 @@ fn tui_files_tab_shows_selected_file_relations() {
             ),
         ],
     );
-    assert!(contains_text(&output, "file detail"), "output:\n{output}");
+    assert!(
+        contains_text(&output, "selectacopytocomparewith#0"),
+        "output:\n{output}"
+    );
     fixture.contents_unchanged();
     drop(fixture.temp);
 }
 
 #[test]
 fn tui_arrow_keys_switch_tabs() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = run_pty_stages(
         &fixture.command_args(),
         &[
             (&["(b) keep both", "(q) quit"], b"\x1b[C"),
-            (&["file detail", "content:base"], b"\x1b[D"),
+            (&["content:base"], b"\x1b[D"),
             (&["field", "#0note", "modified"], b"\x03"),
         ],
     );
     assert!(
-        contains_text(&output, "file detail") && contains_text(&output, "#0note"),
+        contains_text(&output, "content:base") && contains_text(&output, "#0note"),
         "output:\n{output}"
     );
     fixture.contents_unchanged();
@@ -452,6 +499,7 @@ fn tui_arrow_keys_switch_tabs() {
 
 #[test]
 fn tui_file_detail_shows_analysis_findings() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let copy = fixture.root.join("note (conflicted copy 2026-01-01).txt");
     fs::write(&copy, "shared\nbase\nextra note\n").expect("rewrite copy");
@@ -460,7 +508,7 @@ fn tui_file_detail_shows_analysis_findings() {
         &[
             (&["(b) keep both", "(q) quit"], b"m"),
             (&["field", "#0note"], b"\t"),
-            (&["file detail", "selectacopytocomparewith#0"], b"\x1b[B"),
+            (&["selectacopytocomparewith#0"], b"\x1b[B"),
             (&["findings:"], b"\x1b[6;2~"),
             (&["recommended"], b"\x03"),
         ],
@@ -475,7 +523,77 @@ fn tui_file_detail_shows_analysis_findings() {
 }
 
 #[test]
+fn tui_tool_launch_switches_to_details() {
+    let _serial = serial();
+    let fixture = Fixture::with_diff_tool();
+    let output = run_pty_stages(
+        &fixture.command_args(),
+        &[
+            (&["conflicts:1", "(b) keep both"], b"m\t"),
+            (&["(x) external diff"], b"x"),
+            (&[" details ", "launching: external diff"], b"\x03"),
+        ],
+    );
+    assert!(
+        contains_text(&output, "launching: external diff"),
+        "no launch feedback:\n{output}"
+    );
+    fixture.contents_unchanged();
+    drop(fixture.temp);
+}
+
+#[test]
+fn kitty_acks_do_not_record_keep_copy_decisions() {
+    let _serial = serial();
+    let fixture = Fixture::with_images();
+    let mut args = fixture.command_args();
+    args.push("--dry-run".into());
+    let output = run_pty_stages_env(
+        &args,
+        &[
+            (&["conflicts:1", "(b) keep both"], b"m\t"),
+            (&["(i) images"], b"i"),
+            (
+                &["kitty inline images are drawn"],
+                b"\x1b_Gi=1,p=1;OK\x1b\\\x1b_Gi=2,p=1;OK\x1b\\q",
+            ),
+        ],
+        &[("KITTY_WINDOW_ID", "1")],
+    );
+    assert!(
+        !contains_text(&output, "recorded: keep copy"),
+        "phantom decisions in output:\n{output}"
+    );
+    assert!(
+        contains_text(&output, "0 decided"),
+        "unexpected decided count:\n{output}"
+    );
+    assert!(!fixture.backup.exists());
+    drop(fixture.temp);
+}
+
+#[test]
+fn tui_copies_log_with_osc52() {
+    let _serial = serial();
+    let fixture = Fixture::new();
+    let bytes = run_pty_raw(
+        &fixture.command_args(),
+        &[
+            (&["conflicts:1", "(q) quit"], b"\x1b[C\x1b[C\x1b[C"),
+            (&[" log ", "y copy tab"], b"y"),
+            (&["clipboard escape sent"], b"q"),
+        ],
+        &[],
+    );
+    let raw = String::from_utf8_lossy(&bytes);
+    assert!(raw.contains("\x1b]52;c;"), "no OSC 52 sequence in output");
+    fixture.contents_unchanged();
+    drop(fixture.temp);
+}
+
+#[test]
 fn tui_requires_a_terminal() {
+    let _serial = serial();
     let fixture = Fixture::new();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_deconflict"))
         .args(["resolve", "--tui", "--config"])

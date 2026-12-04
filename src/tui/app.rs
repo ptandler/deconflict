@@ -16,9 +16,9 @@ use std::process::{Command, Stdio};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Tab {
-    Meta,
+    Main,
     Files,
-    Diff,
+    Details,
     Images,
     #[default]
     Log,
@@ -28,9 +28,9 @@ pub(super) enum Tab {
 
 impl Tab {
     pub(super) const ALL: [Self; 7] = [
-        Self::Meta,
+        Self::Main,
         Self::Files,
-        Self::Diff,
+        Self::Details,
         Self::Images,
         Self::Log,
         Self::Errors,
@@ -44,9 +44,9 @@ impl Tab {
 
     pub(super) fn title(self) -> &'static str {
         match self {
-            Self::Meta => "meta",
+            Self::Main => "main",
             Self::Files => "files",
-            Self::Diff => "diff",
+            Self::Details => "details",
             Self::Images => "images",
             Self::Log => "log",
             Self::Errors => "errors",
@@ -98,6 +98,7 @@ pub(super) struct App {
     pub(super) log: Vec<String>,
     pub(super) should_exit: bool,
     pub(super) dragging_split: bool,
+    dragging_file_split: bool,
     pub(super) show_config: bool,
     pub(super) group_rows: Vec<(Rect, usize)>,
     pub(super) file_rows: Vec<(Rect, usize)>,
@@ -107,6 +108,9 @@ pub(super) struct App {
     pub(super) left_area: Rect,
     pub(super) right_area: Rect,
     pub(super) file_detail_area: Rect,
+    pub(super) files_area: Rect,
+    pub(super) file_separator_y: u16,
+    pub(super) file_split_percent: u16,
     pub(super) separator_x: u16,
     pub(super) group_scroll: usize,
     pub(super) detail_scroll: [usize; Tab::COUNT],
@@ -116,6 +120,7 @@ pub(super) struct App {
     pub(super) file_detail_meta: ScrollMeta,
     pub(super) dragging_scrollbar: Option<ScrollTarget>,
     pending_tool: Option<(std::path::PathBuf, Vec<ToolCommand>)>,
+    pending_clipboard: Option<String>,
     pub(super) diff_text: Option<String>,
     pub(super) last_image_request: Option<(std::path::PathBuf, std::path::PathBuf)>,
     pub(super) image_area: Option<Rect>,
@@ -130,10 +135,12 @@ impl App {
             tab: Tab::Log,
             auto_meta_switched: false,
             log: vec![
-                "deconflict TUI — q quit, Q quit when done while scanning, h shortcuts".into(),
+                "deconflict TUI — q quit, Q quit when done while scanning, h shortcuts, y copy tab"
+                    .into(),
             ],
             should_exit: false,
             dragging_split: false,
+            dragging_file_split: false,
             show_config: false,
             group_rows: Vec::new(),
             file_rows: Vec::new(),
@@ -163,6 +170,14 @@ impl App {
                 width: 0,
                 height: 0,
             },
+            files_area: Rect {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+            },
+            file_separator_y: 0,
+            file_split_percent: 67,
             separator_x: 0,
             group_scroll: 0,
             detail_scroll: [0; Tab::COUNT],
@@ -172,6 +187,7 @@ impl App {
             file_detail_meta: ScrollMeta::default(),
             dragging_scrollbar: None,
             pending_tool: None,
+            pending_clipboard: None,
             diff_text: None,
             last_image_request: None,
             image_area: None,
@@ -305,7 +321,7 @@ impl App {
 
     fn auto_focus_first_group(&mut self, groups: usize) {
         if !self.auto_meta_switched && groups > 0 {
-            self.tab = Tab::Meta;
+            self.tab = Tab::Main;
             self.auto_meta_switched = true;
         }
     }
@@ -392,6 +408,14 @@ impl App {
         self.pending_tool.take()
     }
 
+    pub(super) fn queue_clipboard(&mut self, text: impl Into<String>) {
+        self.pending_clipboard = Some(text.into());
+    }
+
+    pub(super) fn take_clipboard(&mut self) -> Option<String> {
+        self.pending_clipboard.take()
+    }
+
     fn select_group(&mut self, index: usize, session: &Session) {
         if index >= session.groups.len() {
             return;
@@ -473,7 +497,7 @@ impl App {
     pub(super) fn visible_tabs(&self, session: &Session) -> Vec<Tab> {
         let mut tabs = Vec::new();
         if self.selected_entry(session).is_some() {
-            tabs.extend([Tab::Meta, Tab::Files, Tab::Diff]);
+            tabs.extend([Tab::Main, Tab::Files, Tab::Details]);
             if self
                 .selected_entry(session)
                 .and_then(|entry| entry.analysis.as_ref())
@@ -616,12 +640,17 @@ impl App {
                 self.cycle_tab(session, 1);
                 return Ok(());
             }
+            KeyCode::Char('y') if key.modifiers.is_empty() => {
+                let text = super::views::active_pane_text(self, session, config, tools);
+                self.queue_clipboard(text);
+                return Ok(());
+            }
             KeyCode::Char('h') => {
                 self.tab = Tab::Help;
                 return Ok(());
             }
             KeyCode::Char('?') => {
-                self.tab = Tab::Diff;
+                self.tab = Tab::Details;
                 self.show_config = true;
                 return Ok(());
             }
@@ -704,6 +733,13 @@ impl App {
                     self.dragging_split = true;
                     return Ok(());
                 }
+                if self.tab == Tab::Files
+                    && self.files_area.contains(point)
+                    && (point.y == self.file_separator_y || point.y + 1 == self.file_separator_y)
+                {
+                    self.dragging_file_split = true;
+                    return Ok(());
+                }
                 if let Some(tab) = self
                     .tab_areas
                     .iter()
@@ -768,12 +804,15 @@ impl App {
             MouseEventKind::Drag(MouseButton::Left) => {
                 if self.dragging_split {
                     self.split_percent = split_percent(point.x, self.main_area);
+                } else if self.dragging_file_split {
+                    self.file_split_percent = file_split_percent(point.y, self.files_area);
                 } else if let Some(target) = self.dragging_scrollbar {
                     self.scroll_to_point(target, point);
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => {
                 self.dragging_split = false;
+                self.dragging_file_split = false;
                 self.dragging_scrollbar = None;
             }
             _ => {}
@@ -820,7 +859,7 @@ impl App {
                 return Ok(());
             }
             ActionKind::Config => {
-                self.tab = Tab::Diff;
+                self.tab = Tab::Details;
                 self.show_config = true;
                 return Ok(());
             }
@@ -844,7 +883,7 @@ impl App {
                 self.advance(1, session);
             }
             ActionKind::Metadata => {
-                self.tab = Tab::Meta;
+                self.tab = Tab::Main;
                 self.show_config = false;
             }
             ActionKind::ViewImages => {
@@ -862,7 +901,7 @@ impl App {
                     return Ok(());
                 };
                 let selected = self.selected_view_path(session);
-                self.tab = Tab::Diff;
+                self.tab = Tab::Details;
                 self.show_config = false;
                 self.diff_text = Some(match text_diff_for(&analysis.analysis, selected) {
                     Ok(diff) => diff,
@@ -889,6 +928,10 @@ impl App {
                 if commands.is_empty() {
                     self.push_log(format!("{}: no files available", action.label));
                 } else {
+                    self.tab = Tab::Details;
+                    self.show_config = false;
+                    self.detail_scroll[Tab::Details.index()] = 0;
+                    self.diff_text = Some(format!("launching: {}\n", action.label));
                     self.pending_tool = Some((base, commands));
                     self.push_log(format!("launching: {}", action.label));
                 }
@@ -967,9 +1010,9 @@ impl App {
 
     fn show_tool_output(&mut self, lines: &[String]) {
         self.diff_text = Some(lines.join("\n"));
-        self.tab = Tab::Diff;
+        self.tab = Tab::Details;
         self.show_config = false;
-        self.detail_scroll[Tab::Diff.index()] = 0;
+        self.detail_scroll[Tab::Details.index()] = 0;
     }
 
     pub(super) fn finish_tool(
@@ -1005,6 +1048,15 @@ fn pending_work(session: &Session) -> bool {
     has_pending_work(session.scan_complete(), session.analysis_complete())
 }
 
+/// Map a dragged files divider row to the percentage occupied by the file list.
+fn file_split_percent(row: u16, area: Rect) -> u16 {
+    if area.height == 0 {
+        return 67;
+    }
+    let relative = row.saturating_sub(area.y);
+    (relative.saturating_mul(100) / area.height).clamp(10, 90)
+}
+
 /// Clamp a drag position into a usable main split, in percent.
 fn split_percent(column: u16, area: Rect) -> u16 {
     if area.width == 0 {
@@ -1037,19 +1089,54 @@ mod tests {
     }
 
     #[test]
-    fn tab_cycles_in_both_directions() {
-        assert_eq!(Tab::default(), Tab::Log);
-        assert_eq!(Tab::Help.next(), Tab::Meta);
-        assert_eq!(Tab::Meta.previous(), Tab::Help);
+    fn file_split_drag_is_clamped_and_keeps_its_position() {
+        let files = Rect {
+            x: 0,
+            y: 5,
+            width: 40,
+            height: 30,
+        };
+        assert_eq!(file_split_percent(5, files), 10);
+        assert_eq!(file_split_percent(15, files), 33);
+        assert_eq!(file_split_percent(34, files), 90);
+        assert_eq!(
+            file_split_percent(
+                15,
+                Rect {
+                    x: 0,
+                    y: 0,
+                    width: 40,
+                    height: 0,
+                }
+            ),
+            67
+        );
     }
 
     #[test]
-    fn first_group_focuses_meta_once() {
+    fn file_split_position_survives_tab_changes() {
+        let mut app = App::new();
+        app.file_split_percent = 42;
+        app.tab = Tab::Files;
+        app.tab = Tab::Main;
+        app.tab = Tab::Files;
+        assert_eq!(app.file_split_percent, 42);
+    }
+
+    #[test]
+    fn tab_cycles_in_both_directions() {
+        assert_eq!(Tab::default(), Tab::Log);
+        assert_eq!(Tab::Help.next(), Tab::Main);
+        assert_eq!(Tab::Main.previous(), Tab::Help);
+    }
+
+    #[test]
+    fn first_group_focuses_main_once() {
         let mut app = App::new();
         app.auto_focus_first_group(0);
         assert_eq!(app.tab, Tab::Log);
         app.auto_focus_first_group(1);
-        assert_eq!(app.tab, Tab::Meta);
+        assert_eq!(app.tab, Tab::Main);
         app.tab = Tab::Files;
         app.auto_focus_first_group(2);
         assert_eq!(app.tab, Tab::Files);
@@ -1105,12 +1192,21 @@ mod tests {
     fn plain_tool_output_switches_to_diff() {
         let mut app = App::new();
         app.tab = Tab::Log;
-        app.detail_scroll[Tab::Diff.index()] = 12;
+        app.detail_scroll[Tab::Details.index()] = 12;
         app.show_tool_output(&["mp3 diff".into(), "artist: a".into()]);
-        assert_eq!(app.tab, Tab::Diff);
+        assert_eq!(app.tab, Tab::Details);
         assert!(!app.show_config);
         assert_eq!(app.diff_text.as_deref(), Some("mp3 diff\nartist: a"));
         assert_eq!(app.detail_offset(), 0);
+    }
+
+    #[test]
+    fn clipboard_queue_keeps_only_the_latest_payload() {
+        let mut app = App::new();
+        app.queue_clipboard("first");
+        app.queue_clipboard("second");
+        assert_eq!(app.take_clipboard().as_deref(), Some("second"));
+        assert_eq!(app.take_clipboard(), None);
     }
 
     #[test]

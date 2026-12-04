@@ -17,7 +17,7 @@ pub(super) fn kitty_supported() -> bool {
 pub(super) fn clear_escape() -> String {
     let mut out = String::new();
     for id in 1..=2 {
-        out.push_str(&format!("\x1b_Ga=d,d=I,i={id}\x1b\\"));
+        out.push_str(&format!("\x1b_Ga=d,d=I,i={id},q=2\x1b\\"));
     }
     out
 }
@@ -34,7 +34,7 @@ pub(super) fn pair_escape(left: &Path, right: &Path, columns: u16, rows: u16) ->
     let mut out = String::new();
     for (id, data) in [(1, &left), (2, &right)] {
         out.push_str(&format!(
-            "\x1b_Gf=100,a=T,t=d,p=1,i={id},c={per_image},r={rows},C=1,z=0;"
+            "\x1b_Gf=100,a=T,t=d,p=1,i={id},q=2,c={per_image},r={rows},C=1,z=0;"
         ));
         out.push_str(data);
         out.push_str("\x1b\\");
@@ -59,7 +59,7 @@ fn payload(path: &Path, columns: u16, rows: u16) -> Option<String> {
     Some(base64(&png.into_inner()))
 }
 
-fn base64(bytes: &[u8]) -> String {
+pub(super) fn base64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let first = chunk[0];
@@ -99,5 +99,26 @@ mod tests {
     #[test]
     fn image_pair_is_skipped_when_there_is_no_room() {
         assert!(pair_escape(Path::new("a.png"), Path::new("b.png"), 12, 4).is_none());
+    }
+
+    #[test]
+    fn kitty_escapes_suppress_acknowledgements() {
+        let clear = clear_escape();
+        assert_eq!(clear.matches("\x1b_G").count(), 2);
+        assert!(clear
+            .split('\x1b')
+            .filter(|part| part.starts_with("_Ga=d"))
+            .all(|part| part.contains(",q=2")));
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("sample-files/img");
+        let base = root.join("IMG-picsum.photos-30-200x300.jpg");
+        let copy =
+            root.join("IMG-picsum.photos-30-200x300 (conflicted copy 2026-09-19 112046).jpg");
+        let pair = pair_escape(&base, &copy, 80, 20).expect("sample image should render");
+        assert_eq!(pair.matches("\x1b_G").count(), 2);
+        assert!(pair
+            .split('\x1b')
+            .filter(|part| part.starts_with("_Gf=100"))
+            .all(|part| part.contains(",q=2")));
     }
 }

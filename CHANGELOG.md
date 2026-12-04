@@ -15,22 +15,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust analysis tables use terminal-aware color and emphasis, and include all available ExifTool audio/image metadata.
 - Rust interactive reports show group positions and pending-work status, `(m)` reprints the report, and `(?)` maps each offered action to its actual command for every file kind.
 - Rust groups with 3+ files render one wide metadata table when the terminal allows it, with wrapped file headers instead of one table per copy; 3- and 4-file sample groups were added under `sample_files/`.
-- Experimental Rust TUI with a mouse-resizable group/detail split, metadata/files/diff/log tabs, action buttons and CLI-style status rows; available via `resolve --tui` and bare TTY invocation, with `--no-tui` forcing CLI fallback.
+- Experimental Rust TUI with a mouse-resizable group/detail split, main/files/details/log tabs, action buttons and CLI-style status rows; available via `resolve --tui` and bare TTY invocation, with `--no-tui` forcing CLI fallback.
 - Rust TUI PTY contracts cover dry-run rendering, buffered skip, real keep-base resolution, forced cancel, Ctrl-C exit, quit with no groups and non-TTY rejection.
 - Rust TUI shares live counters, elapsed time and the final scan summary with the CLI, shows the conflict count in the title row, and offers mouse-selectable tabs.
 - Rust TUI has a `(h)` keyboard-shortcuts tab, hides tabs with no content, and can show scaled image pairs side by side on kitty terminals.
 - Rust TUI `files` tab details show content/size/modified relations for the selected file; PTY contracts cover `?` command listing and file relations.
 - Rust TUI `Left`/`Right` switch tabs and are documented in `(h)`.
 - Rust TUI `files` detail shows per-file analysis findings (newest, largest, additions-only/deletions-only, recommendation) and prompts to select a copy when `#0` is active.
+- Rust TUI `main` tab starts with the complete conflict group path, and `y` copies the active pane's text through OSC 52 when the terminal supports it.
 - Rust TUI conflict list shows a `(Nx)` suffix for groups with more than two files.
 - Rust TUI `(?)` shows the selected group's file type and only its file-type commands, instead of repeating keep/skip/config/quit actions already shown in the action box.
 - Rust TUI shows scrollbars when the conflict list or a right-pane tab overflows; they respond to mouse wheel and scrollbar dragging.
 - Rust TUI keyboard scrolling: Shift+Up/Down and Shift+PageUp/PageDown scroll the right pane; PageUp/PageDown and Ctrl+PageUp/PageDown page the conflict list.
-- Rust TUI captures output from plain-terminal tools into the `diff` tab and activates it instead of printing over the alternate screen.
+- Rust TUI captures output from plain-terminal tools into the `details` tab and activates it instead of printing over the alternate screen.
 
 ### Changed
 - Rust TUI status now uses two rows: the first keeps timing, phase and decided/error counters; the second shows the current path only while work is pending and phase timings when done.
-- Rust TUI starts on the `log` tab and switches to `meta` once the first conflict group arrives, without overriding later tab choices.
+- Rust TUI starts on the `log` tab and switches to `main` once the first conflict group arrives, without overriding later tab choices.
+- Rust TUI renames the `meta` tab to `main` and the `diff` tab to `details`.
+- Rust TUI switches to `details` immediately when launching a tool that writes output there, so the pending view is visible while the tool runs.
+- Rust TUI `files` list/detail divider can be dragged, and its position persists for the session while switching groups or tabs.
+- Rust TUI `files` size column now derives its width from the displayed sizes and deltas instead of using a fixed width.
 - Rust TUI `files` detail compares copies against `#0`, shows size deltas as `↑`/`↓` with a human-readable difference, and uses a darker selected-row background.
 - Rust progress wording now uses `discovery` for enumeration and `conflicts` for analysis counts and final summaries in both CLI and TUI; live directory counts are reconciled with the final unique canonical count.
 - Rust `scan` keeps a legacy `conflict group(s)` alias line for frozen executable contracts while using `conflicts` in the main summary.
@@ -47,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust metadata reports distinguish creation and modification times and display local timestamps.
 - Rust scan summaries print immediately on completion and exclude time spent waiting for interactive input.
 - Rust interactive analysis reuses scanner file snapshots, hashing each conflict copy once; stale snapshots are re-hashed.
-- Rust TUI tab hit targets now match rendered padded tab widths, so clicking `diff` no longer selects `log`.
+- Rust TUI tab hit targets now match rendered padded tab widths, so clicking `details` no longer selects `log`.
 - Rust final scan timing reports unaccounted time as `waiting` instead of leaving a large gap between phase and total durations.
 - Rust metadata diff table keeps its color cues in the TUI, and the `files` table uses the same colors for size and modification-time differences.
 - Rust TUI `?` now always opens the command list, even before analysis or without a selected conflict.
@@ -56,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust TUI built-in diff now uses the selected file in groups with more than two files; file-targeting actions use the same base-first selection order.
 - Rust TUI file detail lists analysis findings one per line and previews up to 200 text lines, so long content is reachable by scrolling.
 - Rust TUI `(?)` no longer repeats the built-in metadata action or prints tool modes as `Some(Tui)`.
+- Kitty image escapes now use `q=2`, preventing kitty acknowledgement reports from being read as `1`/`2` key presses and recording unintended keep-copy decisions.
 - Rust file tools now work on one selected file from the TUI `files` tab; CLI asks which file to view and offers `b` for both where supported (not for audio).
 - Rust audio view plays one file at a time, prefers GUI audio players and suppresses GUI tool output leaking into the terminal.
 - Rust images moved from an automatic overlay to an explicit `images` tab and scale within that pane instead of overlapping the UI.

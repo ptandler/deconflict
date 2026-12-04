@@ -233,6 +233,137 @@ fn selected_findings(
     findings
 }
 
+const HELP_LINES: &[&str] = &[
+    "Enter  accept recommendation",
+    "0..9   keep base / keep copy N",
+    "b      keep both",
+    "s      skip this conflict",
+    "d/v/e/x/t/g  context-dependent diff, view or edit actions (shown when available)",
+    "m      show main tab (metadata)",
+    "?      show tools and config",
+    "y      copy the active tab text to the clipboard (OSC 52)",
+    "q      quit immediately (cancels scan and discards recorded choices)",
+    "Q      quit when scan is done (only while work is pending)",
+    "h      show this help",
+    "Tab / Shift-Tab / Ctrl-T  cycle tabs",
+    "Left / Right  previous / next tab",
+    "Up / Down  choose conflict; in files tab choose file",
+    "Ctrl-Up / Ctrl-Down  choose conflict regardless of tab",
+    "PageUp / PageDown, Ctrl-PageUp / Ctrl-PageDown  page conflicts",
+    "Shift-Up / Shift-Down  scroll the right pane one line",
+    "Shift-PageUp / Shift-PageDown  scroll the right pane one page",
+    "Home / End  first / last conflict",
+    "Esc / Ctrl-C  interrupt scan",
+    "mouse  click tab, action, conflict or file; drag dividers to resize",
+    "mouse wheel / drag scrollbar  scroll conflicts or right pane",
+];
+
+fn plain_lines(lines: &[Line<'_>]) -> String {
+    lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn files_text(app: &App, session: &Session) -> String {
+    let Some(entry) = app.selected_entry(session) else {
+        return "no conflict selected".into();
+    };
+    let Some(stamped) = entry
+        .analysis
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+    else {
+        return match &entry.analysis {
+            Some(Err(error)) => format!("analysis failed: {error}"),
+            _ => "analysis in progress…".into(),
+        };
+    };
+    let analysis = &stamped.analysis;
+    let mut lines = vec![format!("path: {}", group_path(entry))];
+    for (index, file) in files(analysis).iter().enumerate() {
+        lines.push(format!("#{index} {}", file.path.display()));
+        for (label, value, _) in file_relations(analysis, index) {
+            lines.push(format!("  {label}: {value}"));
+        }
+    }
+    if app.selected_file == 0 && analysis.base.is_some() {
+        lines.push("select a copy to compare with #0 (base)".into());
+    } else {
+        let index = app
+            .selected_file
+            .min(files(analysis).len().saturating_sub(1));
+        for finding in selected_findings(analysis, index) {
+            lines.push(format!("  · {finding}"));
+        }
+    }
+    lines.join("\n")
+}
+
+fn images_text(app: &App, session: &Session) -> String {
+    let Some(entry) = app.selected_entry(session) else {
+        return "no conflict selected".into();
+    };
+    let mut lines = vec![format!("path: {}", group_path(entry))];
+    if let Some(stamped) = entry
+        .analysis
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+    {
+        for file in files(&stamped.analysis).iter().take(2) {
+            lines.push(file.path.display().to_string());
+        }
+    }
+    lines.join("\n")
+}
+
+fn error_lines(session: &Session) -> Vec<Line<'static>> {
+    let status = session.status();
+    let mut lines = Vec::new();
+    for (path, error) in &status.error_messages {
+        lines.push(Line::from(format!("{}: {}", path.display(), error)));
+    }
+    for entry in &session.groups {
+        if let Some(Err(error)) = &entry.analysis {
+            lines.push(Line::from(format!(
+                "{}: analysis failed: {error}",
+                entry.label
+            )));
+        }
+    }
+    if lines.is_empty() {
+        lines.push(Line::from("no errors"));
+    }
+    lines
+}
+
+pub(super) fn active_pane_text(
+    app: &App,
+    session: &Session,
+    config: &Config,
+    tools: &ExternalTools,
+) -> String {
+    match app.tab {
+        Tab::Main => plain_lines(&main_lines(app, session)),
+        Tab::Files => files_text(app, session),
+        Tab::Details if app.show_config => config_help(app, session, config, tools),
+        Tab::Details => app
+            .diff_text
+            .clone()
+            .unwrap_or_else(|| "press (d)iff for a text diff".into()),
+        Tab::Images => images_text(app, session),
+        Tab::Log => app.log.join("\n"),
+        Tab::Errors => plain_lines(&error_lines(session)),
+        Tab::Help => HELP_LINES.join("\n"),
+    }
+}
+
 pub(super) fn draw(
     frame: &mut Frame,
     app: &mut App,
@@ -524,7 +655,7 @@ fn draw_group_detail(
     app.image_area = None;
 
     match app.tab {
-        Tab::Meta => draw_meta(frame, app, session, vertical[1]),
+        Tab::Main => draw_main(frame, app, session, vertical[1]),
         Tab::Files => draw_files(frame, app, session, vertical[1]),
         Tab::Errors => draw_errors(frame, app, session, vertical[1]),
         Tab::Help => draw_help(frame, app, vertical[1]),
@@ -540,7 +671,7 @@ fn draw_group_detail(
             };
             frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);
         }
-        Tab::Diff | Tab::Log => {
+        Tab::Details | Tab::Log => {
             let text = if app.tab == Tab::Log {
                 app.log.join("\n")
             } else if app.show_config {
@@ -593,19 +724,24 @@ fn tab_rects(area: Rect, tabs: &[Tab], label_width: usize) -> Vec<(Rect, Tab)> {
         .collect()
 }
 
-fn draw_meta(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
+fn group_path(entry: &super::session::GroupEntry) -> String {
+    entry
+        .group
+        .base
+        .parent()
+        .unwrap_or(&entry.group.base)
+        .display()
+        .to_string()
+}
+
+fn main_lines(app: &App, session: &Session) -> Vec<Line<'static>> {
     let Some(entry) = app.selected_entry(session) else {
-        render_scrolled_lines(
-            frame,
-            app,
-            ScrollTarget::Detail,
-            area,
-            " metadata ",
-            vec![Line::from("no conflict selected")],
-            false,
-        );
-        return;
+        return vec![Line::from("no conflict selected")];
     };
+    let mut lines = vec![Line::from(Span::styled(
+        format!("path: {}", group_path(entry)),
+        Style::default().add_modifier(Modifier::BOLD),
+    ))];
     let Some(stamped) = entry
         .analysis
         .as_ref()
@@ -615,19 +751,10 @@ fn draw_meta(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             Some(Err(error)) => format!("analysis failed: {error}"),
             _ => "analysis in progress…".to_string(),
         };
-        render_scrolled_lines(
-            frame,
-            app,
-            ScrollTarget::Detail,
-            area,
-            " metadata ",
-            vec![Line::from(text)],
-            false,
-        );
-        return;
+        lines.push(Line::from(text));
+        return lines;
     };
     let analysis = &stamped.analysis;
-    let mut lines = Vec::new();
     if let Some(recommendation) = App::recommendation(entry) {
         lines.push(Line::from(Span::styled(
             format!("recommend: {recommendation}"),
@@ -652,12 +779,17 @@ fn draw_meta(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             )));
         }
     }
+    lines
+}
+
+fn draw_main(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
+    let lines = main_lines(app, session);
     render_scrolled_lines(
         frame,
         app,
         ScrollTarget::Detail,
         area,
-        " metadata ",
+        " main ",
         lines,
         false,
     );
@@ -673,17 +805,42 @@ fn mtime(info: &FileInfo) -> String {
         .to_string()
 }
 
+fn size_column_width(cells: &[String], table_width: u16) -> u16 {
+    let desired = cells
+        .iter()
+        .map(|cell| cell.chars().count())
+        .max()
+        .unwrap_or(4)
+        .max(4) as u16;
+    let reserved = 3 + 14 + 17 + 10;
+    let available = table_width.saturating_sub(reserved).max(4);
+    desired.min(available)
+}
+
+fn file_pane_heights(height: u16, list_percent: u16) -> (u16, u16) {
+    if height == 0 {
+        return (0, 0);
+    }
+    let min_list = 3.min(height);
+    let max_list = height.saturating_sub(4).max(min_list);
+    let list = (u32::from(height) * u32::from(list_percent) / 100) as u16;
+    let list = list.clamp(min_list, max_list);
+    (list, height - list)
+}
+
 fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
-    let detail_height = area.height.saturating_div(3).clamp(4, 10);
+    let (list_height, detail_height) = file_pane_heights(area.height, app.file_split_percent);
     let panes = Layout::vertical([
-        Constraint::Min(3),
-        Constraint::Length(detail_height.min(area.height.saturating_sub(3))),
+        Constraint::Length(list_height),
+        Constraint::Length(detail_height),
     ])
     .split(area);
     let block = Block::default().borders(Borders::ALL).title(" files ");
     let outer = block.inner(panes[0]);
     frame.render_widget(block, panes[0]);
+    app.files_area = area;
     app.file_detail_area = panes[1];
+    app.file_separator_y = panes[1].y;
 
     let Some(entry) = app.selected_entry(session) else {
         render_scrolled_lines(
@@ -718,13 +875,11 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
     let analysis = &stamped.analysis;
     let all = files(analysis);
     let base_size = all.first().map(|file| file.size);
-    let widths = [
-        Constraint::Length(3),
-        Constraint::Min(14),
-        Constraint::Length(26),
-        Constraint::Length(17),
-        Constraint::Length(10),
-    ];
+    let size_cells: Vec<String> = all
+        .iter()
+        .enumerate()
+        .map(|(index, file)| size_cell(file.size, base_size.filter(|_| index > 0)))
+        .collect();
     let viewport = outer.height.saturating_sub(1) as usize;
     let content = all.len();
     let visible = content > viewport;
@@ -736,6 +891,14 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
     } else {
         outer
     };
+    let size_width = size_column_width(&size_cells, table_area.width);
+    let widths = [
+        Constraint::Length(3),
+        Constraint::Min(14),
+        Constraint::Length(size_width),
+        Constraint::Length(17),
+        Constraint::Length(10),
+    ];
     draw_scrollbar(frame, app, ScrollTarget::Detail, outer, content, viewport);
     let offset = app.detail_offset();
     let rows = all
@@ -764,15 +927,14 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             Row::new(vec![
                 styled_cell(format!("#{index}"), CellTone::Bold, selected),
                 styled_cell(
-                    truncate(&name, table_area.width.saturating_sub(56) as usize),
+                    truncate(
+                        &name,
+                        table_area.width.saturating_sub(3 + size_width + 17 + 10) as usize,
+                    ),
                     CellTone::Plain,
                     selected,
                 ),
-                styled_cell(
-                    size_cell(file.size, base_size.filter(|_| index > 0)),
-                    relations[1].2,
-                    selected,
-                ),
+                styled_cell(size_cells[index].clone(), relations[1].2, selected),
                 styled_cell(mtime(file), relations[2].2, selected),
                 styled_cell(metadata, metadata_tone, selected),
             ])
@@ -1103,22 +1265,7 @@ fn draw_actions(
 }
 
 fn draw_errors(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
-    let status = session.status();
-    let mut lines = Vec::new();
-    for (path, error) in &status.error_messages {
-        lines.push(Line::from(format!("{}: {}", path.display(), error)));
-    }
-    for entry in &session.groups {
-        if let Some(Err(error)) = &entry.analysis {
-            lines.push(Line::from(format!(
-                "{}: analysis failed: {error}",
-                entry.label
-            )));
-        }
-    }
-    if lines.is_empty() {
-        lines.push(Line::from("no errors"));
-    }
+    let lines = error_lines(session);
     render_scrolled_lines(
         frame,
         app,
@@ -1131,32 +1278,10 @@ fn draw_errors(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) 
 }
 
 fn draw_help(frame: &mut Frame, app: &mut App, area: Rect) {
-    let lines = [
-        "Enter  accept recommendation",
-        "0..9   keep base / keep copy N",
-        "b      keep both",
-        "s      skip this conflict",
-        "d/v/e/x/t/g  context-dependent diff, view or edit actions (shown when available)",
-        "m      show metadata",
-        "?      show tools and config",
-        "q      quit immediately (cancels scan and discards recorded choices)",
-        "Q      quit when scan is done (only while work is pending)",
-        "h      show this help",
-        "Tab / Shift-Tab / Ctrl-T  cycle tabs",
-        "Left / Right  previous / next tab",
-        "Up / Down  choose conflict; in files tab choose file",
-        "Ctrl-Up / Ctrl-Down  choose conflict regardless of tab",
-        "PageUp / PageDown, Ctrl-PageUp / Ctrl-PageDown  page conflicts",
-        "Shift-Up / Shift-Down  scroll the right pane one line",
-        "Shift-PageUp / Shift-PageDown  scroll the right pane one page",
-        "Home / End  first / last conflict",
-        "Esc / Ctrl-C  interrupt scan",
-        "mouse  click tab, action, conflict or file; drag divider to resize",
-        "mouse wheel / drag scrollbar  scroll conflicts or right pane",
-    ]
-    .iter()
-    .map(|line| Line::from(Span::raw(*line)))
-    .collect::<Vec<_>>();
+    let lines = HELP_LINES
+        .iter()
+        .map(|line| Line::from(Span::raw(*line)))
+        .collect::<Vec<_>>();
     render_scrolled_lines(
         frame,
         app,
@@ -1263,6 +1388,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn size_column_width_tracks_cell_widths_within_available_space() {
+        assert_eq!(size_column_width(&["1 B".into()], 74), 4);
+        assert_eq!(size_column_width(&["1234567890".into()], 74), 10);
+        assert_eq!(
+            size_column_width(&["1234567890123456789012345678901234567890".into()], 74),
+            30
+        );
+    }
+
+    #[test]
+    fn file_pane_heights_follow_the_drag_ratio_with_minimums() {
+        assert_eq!(file_pane_heights(0, 67), (0, 0));
+        assert_eq!(file_pane_heights(30, 67), (20, 10));
+        assert_eq!(file_pane_heights(30, 10), (3, 27));
+        assert_eq!(file_pane_heights(30, 95), (26, 4));
+        assert_eq!(file_pane_heights(10, 67), (6, 4));
+    }
+
+    #[test]
     fn truncation_uses_ellipsis() {
         assert_eq!(truncate("abcdef", 4), "abc…");
         assert_eq!(truncate("abc", 10), "abc");
@@ -1338,7 +1482,7 @@ mod tests {
         };
         let areas = tab_rects(area, &Tab::ALL, 9);
         assert_eq!(areas.len(), Tab::ALL.len());
-        assert_eq!(areas[0].1, Tab::Meta);
+        assert_eq!(areas[0].1, Tab::Main);
         assert_eq!(areas[0].0.y, 4);
         assert!(areas.iter().all(|(rect, _)| rect.width == 11));
         assert!(areas.windows(2).all(|pair| pair[0].0.x + 12 == pair[1].0.x));

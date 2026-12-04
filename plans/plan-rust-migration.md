@@ -340,6 +340,35 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
   - Tool mode labels use the bare `ToolMode` debug name (`Tui`, `PlainTerminal`, `Gui`) instead of `Some(...)`.
   - Validation: fmt, clippy, all Rust tests (78 lib + 37 binary + 7 cache + 12 cli + 14 core + 1 resolve + 15 PTY) green.
 
+**Main/details labels, paths, copy and unintended decisions — done**
+- User feedback recorded 2026-11-28:
+  - Show the complete conflict group path first in `main` tab.
+  - Rename `meta` tab to `main`, and `diff` tab to `details`.
+  - When a tool will write output to `details`, switch tabs immediately as launch feedback.
+  - Pane content cannot be selected/copied; add a practical way to copy active pane text, especially the log.
+  - Bug found: kitty image escapes used non-zero image IDs without `q=2`; kitty ACK reports (`i=1,p=1`, `i=2,p=1`) were parsed by crossterm as real `1`/`2` keys and recorded keep-copy decisions.
+- Implemented:
+  - `group_path(entry)` renders the full conflict group path as the first `main` line; `main_lines` is shared by rendering and copy.
+  - `Tab::{Main, Details}` with titles `main`/`details`; names propagated through app, views, help and tests.
+  - Tool activation switches to `details` immediately and shows `launching: <label>` until output arrives.
+  - `y` copies the active pane through OSC 52 (`src/tui/clipboard.rs`, 32 KiB cap, char-boundary safe).
+  - All kitty graphics commands include `q=2`; unit test asserts clear and pair escapes suppress ACKs.
+- PTY tests are serialized inside `tests/tui.rs` to avoid parallel-run starvation/timeouts, and title assertions no longer require contiguous `file detail` text across diff frames; they assert stable pane content and the copy prompt instead.
+- Crash recovery after disk-full: uncommitted tree survived; incomplete `Tab` enum rename was fixed. `git fsck` clean.
+- Validation: fmt, clippy, all Rust tests (78 lib + 46 binary + 7 cache + 12 cli + 14 core + 1 resolve + 18 PTY = 176) and release build green; executable contract 7 passed, 1 skipped.
+
+**Files list/detail divider — done**
+- User request recorded 2026-12-04: the divider between the files list and its detail pane must be draggable, and its position must survive group and tab switches for the run.
+- Implementation: `App::file_split_percent` persists the list share; `draw_files` derives clamped list/detail heights from it; mouse down/drag/up handles the horizontal divider in the `files` tab.
+- Tests: divider mapping/clamping, height ratios, and persistence across tab changes.
+- Validation: fmt, clippy and all Rust tests green.
+
+**Files size column — done**
+- User request recorded 2026-12-04: calculate the size column width from the actual size/delta strings instead of keeping it fixed at 26 columns.
+- Implementation: precomputed size cells feed `size_column_width`, bounded by the available table width; filename truncation uses the same dynamic width.
+- Test: column width follows cell widths and clamps to available space.
+- Validation: fmt, clippy and all Rust tests green.
+
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
 - Config, commands and progress are separate concerns with explicit interfaces.
