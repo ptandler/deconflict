@@ -400,6 +400,17 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - Mark PTY-driven integration tests ignored on Windows with the harness limitation recorded, then retry as `v0.3.0-rc.7`.
 - `v0.3.0-rc.7` passed local formatting, Clippy, all 176 Rust tests, release build and executable contract (7 passed, 1 skipped). Pushed as `eacca26` and tagged; GitHub run [47368708363](https://github.com/ptandler/deconflict/actions/runs/47368708363) passed all checks and release builds; Windows ignored the 17 PTY-driven TUI tests and passed the remaining suite.
 
+**Explorer, diff and completion actions — complete (2026-12-04)**
+- User requested a portable action to reveal a selected file in the system file explorer from `files`, open the containing directory from other tabs, expose GUI diff (`g`) anywhere diff actions are available, and automatically exit the TUI after all conflicts are skipped or resolved.
+- `file_manager` detection delegates to native defaults: Explorer selects the file on Windows, Finder reveals it on macOS, and Linux opens its containing folder with `xdg-open`/`gio` (Linux has no cross-desktop file-selection protocol). The tool can be overridden in `[tools]`.
+- TUI `r` uses the selected `files` entry or the conflict directory elsewhere. Diff tool actions remain visible outside `files`; scan completion plus analysis completion and all groups decided triggers exit, while an empty scan stays open.
+- Validation: formatting and all 181 Rust tests pass, including PTY cases for auto-exit after skip and resolve. Strict Clippy reports the existing `clippy::nonminimal_bool` warning at `src/tui.rs:74`; all other Clippy checks pass when that unrelated lint is allowed.
+
+**Next release candidate — in progress**
+- User requested creating the next prerelease after `v0.3.0-rc.7`, including the pending TUI changes.
+- Aligned Cargo/Python package versions, lockfiles, README and AGENTS to `0.3.0-rc.8`; moved the latest changes into the dated changelog entry. Simplified an equivalent boolean expression so the release's strict Clippy gate passes.
+- Local release gates pass: formatting, strict Clippy, locked all-target Rust tests (181 total), locked release build, and executable contract (7 passed, 1 skipped). Ready to commit and tag `v0.3.0-rc.8`.
+
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.
 - Config, commands and progress are separate concerns with explicit interfaces.

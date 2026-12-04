@@ -20,6 +20,7 @@ const NAMES: &[&str] = &[
     "video_probe",
     "exiftool",
     "viewer",
+    "file_manager",
 ];
 
 /// Resolved tool paths. Overrides are retained verbatim without checking that they exist.
@@ -72,7 +73,9 @@ impl Tools {
             "code"
                 | "codium"
                 | "eog"
+                | "explorer"
                 | "gimp"
+                | "gio"
                 | "kate"
                 | "kid3"
                 | "libreoffice"
@@ -80,6 +83,7 @@ impl Tools {
                 | "mpv"
                 | "notepad"
                 | "notepad++"
+                | "open"
                 | "pinta"
                 | "soffice"
                 | "vlc"
@@ -171,6 +175,9 @@ fn candidates_with_editor(name: &str, editor: Option<&str>) -> Vec<String> {
         "video_probe" => &["ffprobe"],
         "exiftool" => &["exiftool"],
         "viewer" => &["xdg-open", "start"],
+        "file_manager" if cfg!(windows) => &["explorer.exe"],
+        "file_manager" if cfg!(target_os = "macos") => &["open"],
+        "file_manager" => &["xdg-open", "gio"],
         _ => &[name],
     };
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -199,6 +206,7 @@ pub fn hint(name: &str) -> Option<&'static str> {
             "exiftool -diff: apt install libimage-exiftool-perl  ·  brew install exiftool"
         }
         "viewer" => "xdg-open: your system default opener, no install needed",
+        "file_manager" => "opens the system file manager; override [tools].file_manager if needed",
         _ => return None,
     })
 }
@@ -329,7 +337,7 @@ mod tests {
     fn metadata_and_errors_match_python() {
         let tools = Tools::default();
         assert!(tools.is_empty());
-        assert_eq!(tools.names().len(), 13);
+        assert_eq!(tools.names().len(), 14);
         assert!(tools.names().iter().all(|name| tools.hint(name).is_some()));
         assert_eq!(tools.hint("unknown"), None);
         assert_eq!(tools.candidates("custom"), ["custom"]);
@@ -345,6 +353,18 @@ mod tests {
             error.to_string(),
             "Compare requires 'diff', which was not found. Install it or set it in config."
         );
+    }
+
+    #[test]
+    fn file_manager_candidates_use_the_platform_opener() {
+        let candidates = candidates("file_manager");
+        assert!(!candidates.is_empty());
+        #[cfg(windows)]
+        assert_eq!(candidates, ["explorer.exe"]);
+        #[cfg(target_os = "macos")]
+        assert_eq!(candidates, ["open"]);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        assert_eq!(candidates, ["xdg-open", "gio"]);
     }
 
     #[test]

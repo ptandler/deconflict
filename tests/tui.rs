@@ -318,6 +318,28 @@ fn tui_renders_conflicts_and_quits_when_scan_is_done_in_dry_run() {
     windows,
     ignore = "Windows ConPTY produces no PTY output in this harness"
 )]
+fn tui_exits_after_all_conflicts_are_skipped() {
+    let _serial = serial();
+    let fixture = Fixture::new();
+    let mut args = fixture.command_args();
+    args.push("--dry-run".into());
+    let output = run_pty(&args, b"s", &["conflicts:1", "(s) skip"]);
+
+    assert!(
+        contains_text(&output, "dry-run complete: 0 conflicts resolved, 1 skipped"),
+        "output:\n{output}"
+    );
+    fixture.contents_unchanged();
+    assert!(!fixture.backup.exists());
+    assert!(!fixture.cache.exists());
+    drop(fixture.temp);
+}
+
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_records_skip_before_applying() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -340,7 +362,7 @@ fn tui_applies_recorded_keep_base_in_real_run() {
     let fixture = Fixture::new();
     let output = run_pty(
         &fixture.command_args(),
-        b"0Q",
+        b"0",
         &["conflicts:1", "(0) keep base", "(q) quit"],
     );
     assert!(

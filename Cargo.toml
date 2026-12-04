@@ -1,6 +1,6 @@
 [package]
 name = "deconflict"
-version = "0.3.0-rc.7"
+version = "0.3.0-rc.8"
 edition = "2021"
 description = "Interactive resolver for conflicted-copy sync files"
 license = "MIT"

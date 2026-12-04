@@ -238,7 +238,7 @@ const HELP_LINES: &[&str] = &[
     "0..9   keep base / keep copy N",
     "b      keep both",
     "s      skip this conflict",
-    "d/v/e/x/t/g  context-dependent diff, view or edit actions (shown when available)",
+    "d/v/e/x/t/g/r  diff, view, edit or show selected file in folder (when available)",
     "m      show main tab (metadata)",
     "?      show tools and config",
     "y      copy the active tab text to the clipboard (OSC 52)",
@@ -1514,12 +1514,26 @@ mod tests {
                     tool_name: "viewer".into(),
                 },
             ),
+            action(
+                "g",
+                ActionKind::Tool {
+                    operation: ToolOperation::Diff,
+                    tool_name: "diff".into(),
+                },
+            ),
+            action(
+                "r",
+                ActionKind::Tool {
+                    operation: ToolOperation::Reveal,
+                    tool_name: "file_manager".into(),
+                },
+            ),
         ];
         let keys = file_type_actions(actions)
             .into_iter()
             .map(|action| action.key)
             .collect::<Vec<_>>();
-        assert_eq!(keys, vec!["d", "i", "v"]);
+        assert_eq!(keys, vec!["d", "i", "v", "g", "r"]);
     }
 
     #[test]

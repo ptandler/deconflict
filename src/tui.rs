@@ -71,8 +71,8 @@ pub(crate) fn run(cli: &Cli, options: TuiOptions<'_>) -> Result<(), String> {
         &config,
         &external_tools,
     );
-    let wait_with_progress = !(session.scan_complete() && session.analysis_complete())
-        && !session.force_quit_requested();
+    let wait_with_progress =
+        !(session.force_quit_requested() || session.scan_complete() && session.analysis_complete());
     leave_terminal(&mut terminal)?;
     loop_result?;
 

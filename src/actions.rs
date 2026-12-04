@@ -34,6 +34,7 @@ pub enum ToolOperation {
     Edit,
     Diff,
     EditMeta,
+    Reveal,
 }
 
 #[derive(Clone, Debug)]
@@ -142,6 +143,17 @@ fn add_file_actions(
         (analysis.base.is_some() && !analysis.copies.is_empty()) || analysis.copies.len() > 1;
     if kind == "text" && has_sibling {
         actions.push(action("d", "diff", ActionKind::TextDiff, None));
+    }
+
+    if tools.available("file_manager") {
+        add_tool(
+            actions,
+            "r",
+            "show in folder",
+            ToolOperation::Reveal,
+            "file_manager".into(),
+            tools,
+        );
     }
 
     let view = view_tool(config, kind, tools);
@@ -347,10 +359,10 @@ pub fn tool_names_for_kind(kind: &str, config: &Config) -> Vec<String> {
         }
     }
     let related = match kind {
-        "text" | "other" => &["diff"][..],
-        "audio" | "image" | "video" => &["exiftool", "viewer"][..],
-        "office" => &["office_compare", "exiftool"][..],
-        _ => &[][..],
+        "text" | "other" => &["diff", "file_manager"][..],
+        "audio" | "image" | "video" => &["exiftool", "viewer", "file_manager"][..],
+        "office" => &["office_compare", "exiftool", "file_manager"][..],
+        _ => &["file_manager"][..],
     };
     for name in related {
         let name = (*name).to_string();
@@ -412,9 +424,8 @@ pub fn commands_for(
         .map(|file| file.path.as_path())
         .or_else(|| analysis.base.as_ref().map(|file| file.path.as_path()))
         .ok_or_else(|| "no file is available for this action".to_string())?;
-    let target = selected
-        .filter(|path| paths.contains(path))
-        .unwrap_or(default_target);
+    let selected = selected.filter(|path| paths.contains(path));
+    let target = selected.unwrap_or(default_target);
     let sibling = paths.iter().copied().find(|path| *path != target);
 
     let mut commands = Vec::new();
@@ -501,8 +512,57 @@ pub fn commands_for(
                 ));
             }
         }
+        ToolOperation::Reveal => {
+            let reveal_file = selected.is_some();
+            let path = if reveal_file {
+                target
+            } else {
+                parent_directory(target)
+            };
+            let mut args = reveal_args(path, reveal_file);
+            if program.file_name().is_some_and(|name| name == "gio") {
+                args.insert(0, "open".into());
+            }
+            commands.push(tool_command(&program, mode, args));
+        }
     }
     Ok(commands)
+}
+
+fn parent_directory(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+#[cfg(target_os = "windows")]
+fn reveal_args(path: &Path, reveal_file: bool) -> Vec<OsString> {
+    if reveal_file {
+        let mut select = OsString::from("/select,");
+        select.push(path);
+        vec![select]
+    } else {
+        vec![path.as_os_str().to_os_string()]
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn reveal_args(path: &Path, reveal_file: bool) -> Vec<OsString> {
+    if reveal_file {
+        vec!["-R".into(), path.as_os_str().to_os_string()]
+    } else {
+        vec![path.as_os_str().to_os_string()]
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn reveal_args(path: &Path, reveal_file: bool) -> Vec<OsString> {
+    let directory = if reveal_file {
+        parent_directory(path)
+    } else {
+        path
+    };
+    vec![directory.as_os_str().to_os_string()]
 }
 
 /// Files available for single-file inspect actions, copy first.
@@ -733,6 +793,58 @@ mod tests {
         let commands = commands_for(&analysis, &action, &tools, Some(base)).unwrap();
         assert_eq!(commands.len(), 1);
         assert_eq!(commands[0].args, [base.as_os_str().to_os_string()]);
+    }
+
+    #[test]
+    fn reveal_action_targets_selected_file_or_group_directory() {
+        let base = Path::new("/scan/base.txt");
+        let copy = Path::new("/scan/copy.txt");
+        let analysis = analysis("text", base, copy);
+        let tools = available_tools(&["file_manager"]);
+        let action = actions_for(&analysis, &Config::default(), &tools)
+            .into_iter()
+            .find(|action| action.key == "r")
+            .unwrap();
+
+        let selected = commands_for(&analysis, &action, &tools, Some(copy)).unwrap();
+        let directory = commands_for(&analysis, &action, &tools, None).unwrap();
+        assert_eq!(selected.len(), 1);
+        assert_eq!(directory.len(), 1);
+        assert_eq!(selected[0].mode, ToolMode::Gui);
+
+        #[cfg(target_os = "windows")]
+        {
+            assert_eq!(
+                selected[0].args[0],
+                OsString::from("/select,/scan/copy.txt")
+            );
+            assert_eq!(
+                directory[0].args,
+                [Path::new("/scan").as_os_str().to_os_string()]
+            );
+        }
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(
+                selected[0].args,
+                vec![OsString::from("-R"), copy.as_os_str().to_os_string()]
+            );
+            assert_eq!(
+                directory[0].args,
+                [Path::new("/scan").as_os_str().to_os_string()]
+            );
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        {
+            assert_eq!(
+                selected[0].args,
+                [Path::new("/scan").as_os_str().to_os_string()]
+            );
+            assert_eq!(
+                directory[0].args,
+                [Path::new("/scan").as_os_str().to_os_string()]
+            );
+        }
     }
 
     #[test]

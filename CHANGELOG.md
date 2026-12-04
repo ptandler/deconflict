@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.8] - 2026-12-04
+
+### Added
+- TUI `r` reveals the selected file in the system file manager from `files`, or opens its containing directory from other tabs.
+- TUI external diff actions remain available outside `files`, including the `g` GUI diff shortcut.
+- The TUI exits automatically once scanning and analysis finish and every conflict is resolved or skipped.
+
 ## [0.3.0-rc.7] - 2026-12-04
 
 ### Fixed

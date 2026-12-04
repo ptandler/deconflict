@@ -15,7 +15,7 @@ backup_dir = "/tmp/p/deconf/deconflict-backups"
 cache_dir = "/tmp/p/deconf/cache/"
 
 [tools]
-# External tools detected at runtime via shutil.which; per-OS defaults apply.
+# External tools are detected from PATH; per-OS defaults apply.
 # Unset/empty = look up the default by name; set explicitly to override.
 # diff = "meld"
 # editor = "nvim"
@@ -23,6 +23,7 @@ cache_dir = "/tmp/p/deconf/cache/"
 # office = "soffice"
 # keepass = "keepassxc-cli"
 # mp3_editor = "kid3-cli"
+# file_manager = "dolphin"
 
 # Custom regex conflict patterns. Base/winner semantics for each pattern:
 #   base_name   - regex with exactly one capturing group: the base (non-conflict) name.

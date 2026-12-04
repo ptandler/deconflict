@@ -6,7 +6,7 @@ Interactive resolver for **“conflicted copy”-style sync conflict files**. Su
 - [pacman](https://wiki.archlinux.org/title/Pacman) `.pacnew/.pacsave/.pacorig`
 - [Syncthing](https://syncthing.net/) `.sync-conflict-*`
 
-The Rust implementation is the main application (version 0.3.0-rc.7). Pattern matching is generic, so custom formats can be added through config. Viewers, editors, diff tools and metadata extraction are optional; external tools are detected at runtime and never required.
+The Rust implementation is the main application (version 0.3.0-rc.8). Pattern matching is generic, so custom formats can be added through config. Viewers, editors, diff tools and metadata extraction are optional; external tools are detected at runtime and never required.
 
 ## Install
 
@@ -69,7 +69,7 @@ DECONFLICT_EXECUTABLE="$PWD/target/release/deconflict" \
   uv run --directory python --extra dev python -m pytest tests/test_executable_contract.py -q
 ```
 
-Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS/Windows binaries (`.github/workflows/release.yml`); prerelease tags such as `v0.3.0-rc.7` become prereleases. Stable tags also publish the crate to crates.io and the frozen Python reference to PyPI (`.github/workflows/publish.yml`). Tags can point at any branch; merging to `main` is not required.
+Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS/Windows binaries (`.github/workflows/release.yml`); prerelease tags such as `v0.3.0-rc.8` become prereleases. Stable tags also publish the crate to crates.io and the frozen Python reference to PyPI (`.github/workflows/publish.yml`). Tags can point at any branch; merging to `main` is not required.
 
 The Python implementation under `python/` is frozen and used only as a behavioral reference. Do not modify it when implementing Rust features.
 

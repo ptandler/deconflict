@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent,
 use deconflict_core::{
     actions::{
         actions_for_with_pending, commands_for, quit_actions, text_diff_for, ActionDescriptor,
-        ToolCommand,
+        ToolCommand, ToolOperation,
     },
     analysis::{recommend, recommendation_label},
     config::Config,
@@ -345,6 +345,13 @@ impl App {
         } else {
             self.selected_file = self.selected_file.min(files - 1);
         }
+        if all_conflicts_addressed(
+            session.scan_complete(),
+            session.analysis_complete(),
+            &session.groups,
+        ) {
+            self.should_exit = true;
+        }
     }
 
     pub(super) fn selected_entry<'a>(&self, session: &'a Session) -> Option<&'a GroupEntry> {
@@ -382,13 +389,7 @@ impl App {
             .map(|stamped| actions_for_with_pending(&stamped.analysis, config, tools, pending))
             .unwrap_or_default();
         if self.tab != Tab::Files {
-            actions.retain(|action| {
-                !matches!(
-                    action.kind,
-                    deconflict_core::actions::ActionKind::Tool { .. }
-                        | deconflict_core::actions::ActionKind::ViewImages
-                )
-            });
+            actions.retain(available_outside_files);
         }
         if actions.is_empty() {
             actions = quit_actions(pending);
@@ -920,9 +921,12 @@ impl App {
                 }) else {
                     return Ok(());
                 };
-                let selected = self
-                    .selected_view_path(session)
-                    .map(std::path::PathBuf::from);
+                let selected = if self.tab == Tab::Files {
+                    self.selected_view_path(session)
+                        .map(std::path::PathBuf::from)
+                } else {
+                    None
+                };
                 let commands =
                     commands_for(&analysis.analysis, action, tools, selected.as_deref())?;
                 if commands.is_empty() {
@@ -1048,6 +1052,17 @@ fn pending_work(session: &Session) -> bool {
     has_pending_work(session.scan_complete(), session.analysis_complete())
 }
 
+fn all_conflicts_addressed(
+    scan_complete: bool,
+    analysis_complete: bool,
+    groups: &[GroupEntry],
+) -> bool {
+    scan_complete
+        && analysis_complete
+        && !groups.is_empty()
+        && groups.iter().all(GroupEntry::is_decided)
+}
+
 /// Map a dragged files divider row to the percentage occupied by the file list.
 fn file_split_percent(row: u16, area: Rect) -> u16 {
     if area.height == 0 {
@@ -1065,6 +1080,16 @@ fn split_percent(column: u16, area: Rect) -> u16 {
     let relative = column.saturating_sub(area.x);
     let percent = relative.saturating_mul(100) / area.width;
     percent.clamp(20, 80)
+}
+
+fn available_outside_files(action: &ActionDescriptor) -> bool {
+    !matches!(
+        &action.kind,
+        deconflict_core::actions::ActionKind::Tool {
+            operation: ToolOperation::View | ToolOperation::Edit | ToolOperation::EditMeta,
+            ..
+        } | deconflict_core::actions::ActionKind::ViewImages
+    )
 }
 
 #[cfg(test)]
@@ -1121,6 +1146,65 @@ mod tests {
         app.tab = Tab::Main;
         app.tab = Tab::Files;
         assert_eq!(app.file_split_percent, 42);
+    }
+
+    #[test]
+    fn non_file_tabs_keep_diff_and_reveal_actions_but_hide_file_tools() {
+        use deconflict_core::actions::{ActionDescriptor, ActionKind};
+
+        let action = |key: &str, operation| ActionDescriptor {
+            key: key.into(),
+            label: key.into(),
+            kind: ActionKind::Tool {
+                operation,
+                tool_name: "tool".into(),
+            },
+            mode: Some(ToolMode::Gui),
+        };
+        let mut actions = vec![
+            action("g", ToolOperation::Diff),
+            action("r", ToolOperation::Reveal),
+            action("v", ToolOperation::View),
+            action("e", ToolOperation::Edit),
+        ];
+        actions.retain(available_outside_files);
+        let operations = actions
+            .iter()
+            .filter_map(|action| match action.kind {
+                ActionKind::Tool { operation, .. } => Some(operation),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(operations, [ToolOperation::Diff, ToolOperation::Reveal]);
+        assert_eq!(
+            actions
+                .iter()
+                .map(|action| action.key.as_str())
+                .collect::<Vec<_>>(),
+            ["g", "r"]
+        );
+    }
+
+    #[test]
+    fn auto_exit_waits_for_complete_scan_and_all_conflicts_addressed() {
+        use deconflict_core::{resolve::Decision, scan::Group};
+
+        assert!(!all_conflicts_addressed(true, true, &[]));
+        let group = GroupEntry::from(Group {
+            base: "base.txt".into(),
+            conflicts: Vec::new(),
+        });
+        let mut groups = vec![group];
+        assert!(!all_conflicts_addressed(true, true, &groups));
+
+        groups[0].skipped = true;
+        assert!(!all_conflicts_addressed(false, true, &groups));
+        assert!(!all_conflicts_addressed(true, false, &groups));
+        assert!(all_conflicts_addressed(true, true, &groups));
+
+        groups[0].skipped = false;
+        groups[0].decision = Some(Decision::KeepBase);
+        assert!(all_conflicts_addressed(true, true, &groups));
     }
 
     #[test]
