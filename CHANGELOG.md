@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.4] - 2026-12-04
+
+### Fixed
+- Windows file revalidation now compares stable metadata available on stable Rust, allowing safe resolution when files are unchanged.
+
 ## [0.3.0-rc.3] - 2026-12-04
 
 ### Fixed

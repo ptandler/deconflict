@@ -388,7 +388,10 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - `v0.3.0-rc.2` was pushed: Linux passed; macOS failed on invalid UTF-8 filenames and `/var` resolving to `/private/var`; Windows failed because the Python cache test used POSIX path strings.
 - Fix platform-specific test fixtures: run raw-byte filename coverage on Linux only, canonicalize the symlink test root, and pass native Unicode paths to Python.
 - `v0.3.0-rc.3` local validation passed: `mise run check` (176 Rust tests), locked Rust tests/build, release build, and executable contract (7 passed, 1 skipped). The Python reference remains non-gating due to its known fixture mismatch.
-- Commit and push `v0.3.0-rc.3` for macOS/Windows GitHub validation.
+- `v0.3.0-rc.3` GitHub validation: Linux and macOS passed; Windows failed in resolve-related CLI tests because `same_identity` always returned false on non-Unix platforms.
+- Windows revalidation now compares creation time, last-write time and file size using stable `MetadataExt` methods.
+- `v0.3.0-rc.4` local validation passed: `mise run check` (176 Rust tests), locked Rust tests/build, release build, and executable contract (7 passed, 1 skipped). The Windows-specific branch requires GitHub CI validation.
+- Commit and push `v0.3.0-rc.4` for final cross-platform validation.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.

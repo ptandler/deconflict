@@ -1,6 +1,6 @@
 # AGENTS.md — deconflict
 
-Interactive resolver for "conflicted copy"-style sync files (Nextcloud, pacman `.pacnew/.pacsave/.pacorig`, Syncthing `.sync-conflict-*`). Rust at the repository root is the main implementation, version 0.3.0-rc.3; Python under `python/` is frozen as the behavioral reference.
+Interactive resolver for "conflicted copy"-style sync files (Nextcloud, pacman `.pacnew/.pacsave/.pacorig`, Syncthing `.sync-conflict-*`). Rust at the repository root is the main implementation, version 0.3.0-rc.4; Python under `python/` is frozen as the behavioral reference.
 
 ## Main plan
 Read `plans/plan-rust-migration.md` first — decisions, structure, behavior and current tasks. `.opencode/plans/2026-08-30-deconflict.md` is absent in this checkout. This file is the quick reference for conventions.
@@ -21,7 +21,7 @@ mise run python-check        # frozen Python reference tests
 ```
 src/             Rust lib.rs (UI-free core) + CLI/TUI frontend modules
 tests/           Rust core, cache, resolve, CLI and PTY TUI tests
-Cargo.toml       Rust package and binary, version 0.3.0-rc.3
+Cargo.toml       Rust package and binary, version 0.3.0-rc.4
 python/          frozen Python reference (do not modify); pyproject.toml, src/, tests/
 sample-files/    shared fixtures at repo root; Rust tests copy from it, never mutate
 plans/           main migration plan and related plans

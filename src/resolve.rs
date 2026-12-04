@@ -57,7 +57,14 @@ fn same_identity(a: &Metadata, b: &Metadata) -> bool {
             && a.len() == b.len()
             && a.modified().ok() == b.modified().ok()
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        a.creation_time() == b.creation_time()
+            && a.last_write_time() == b.last_write_time()
+            && a.file_size() == b.file_size()
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (a, b);
         false
