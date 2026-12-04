@@ -219,7 +219,9 @@ fn run_pty_capture(
                 bytes.extend(chunk);
             }
             let current = screen.screen().contents();
-            let observed = format!("{seen}\n{current}");
+            let bytes_lossy = String::from_utf8_lossy(&bytes);
+            let emitted = strip_ansi_codes(&bytes_lossy);
+            let observed = format!("{seen}\n{current}\n{emitted}");
             if expected
                 .iter()
                 .all(|needle| contains_text(&observed, needle))

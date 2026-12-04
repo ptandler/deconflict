@@ -391,7 +391,10 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - `v0.3.0-rc.3` GitHub validation: Linux and macOS passed; Windows failed in resolve-related CLI tests because `same_identity` always returned false on non-Unix platforms.
 - Windows revalidation now compares creation time, last-write time and file size using stable `MetadataExt` methods.
 - `v0.3.0-rc.4` local validation passed: `mise run check` (176 Rust tests), locked Rust tests/build, release build, and executable contract (7 passed, 1 skipped). The Windows-specific branch requires GitHub CI validation.
-- Commit and push `v0.3.0-rc.4` for final cross-platform validation.
+- `v0.3.0-rc.4` GitHub run: Linux and executable contract passed; macOS failed `tui_tool_launch_switches_to_details` because the PTY assertion missed transient launch feedback; the test now checks emitted terminal output and passes locally.
+- Windows resolver tests passed; `help_maps_actions_to_their_commands` failed because `/bin/echo` is unavailable on Windows. The fixture now uses the current test executable as its configured audio tool and passes locally.
+- `v0.3.0-rc.5` local `mise run check` passed: formatting, Clippy, and all 176 Rust tests. Cross-platform CI remains to be verified.
+- Commit, push, and tag `v0.3.0-rc.5` for another cross-platform retry.
 
 - `main.rs` is process startup and dispatch only.
 - Core modules remain UI-free and reusable.

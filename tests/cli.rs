@@ -222,12 +222,13 @@ fn help_maps_actions_to_their_commands() {
     fs::create_dir(&root).unwrap();
     fs::write(root.join("song.mp3"), b"base").unwrap();
     fs::write(root.join("song.mp3.pacnew"), b"copy").unwrap();
+    let audio_player = std::env::current_exe().unwrap().display().to_string();
     fs::write(
         &config,
         format!(
             "[general]\ncache_dir = {:?}\n[tools]\naudio_player = {:?}\n",
             temp.path().join("cache").to_string_lossy(),
-            "/bin/echo"
+            audio_player
         ),
     )
     .unwrap();
@@ -256,7 +257,7 @@ fn help_maps_actions_to_their_commands() {
         "[file type: audio]",
         "actions and commands:",
         "(v) listen ->",
-        "/bin/echo",
+        &audio_player,
         "(m) metadata -> built-in metadata report",
     ] {
         assert!(

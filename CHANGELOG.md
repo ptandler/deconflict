@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.5] - 2026-12-04
+
+### Fixed
+- Cross-platform CI fixtures now capture transient TUI feedback and use an available audio tool on Windows.
+
 ## [0.3.0-rc.4] - 2026-12-04
 
 ### Fixed
