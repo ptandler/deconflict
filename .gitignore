@@ -10,7 +10,9 @@ build/
 .vscode/
 .DS_Store
 *.local.toml
+config.dev.toml
 
 sample-files-personal/
 
 dc_test/
+target/
