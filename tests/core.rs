@@ -395,7 +395,7 @@ fn overlapping_symlink_roots_and_dangling_entries() {
     use std::os::unix::fs::symlink;
 
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let root = deconflict_core::paths::canonicalize(dir.path()).unwrap();
     let real = root.join("real");
     let alias = root.join("alias");
     fs::create_dir(&real).unwrap();

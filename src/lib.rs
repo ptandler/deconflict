@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod cache;
 pub mod config;
 pub mod media;
+pub mod paths;
 pub mod patterns;
 pub mod resolve;
 pub mod scan;

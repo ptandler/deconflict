@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Windows default config, cache and backup paths now fall back to `USERPROFILE` when `HOME` is unset, and `~/` paths expand correctly.
+- Windows canonical paths no longer include the `\\?\` verbatim prefix in output, reports and decision logs.
+- The scan summary no longer prints `conflict group(s)s`.
+- The `init-config` template's example custom pattern now defines the required named `base` group.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
