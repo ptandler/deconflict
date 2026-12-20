@@ -411,6 +411,9 @@ pub fn scan<F: FnMut(&Event)>(
                         meta
                     };
                     if meta.is_dir() {
+                        if is_excluded_dir(&path, config) {
+                            continue;
+                        }
                         directory_count += 1;
                         event(&Event::Directory(path.clone()));
                         dirs.pending.push_back(Directory::New(path));
@@ -499,9 +502,76 @@ pub fn scan<F: FnMut(&Event)>(
     })
 }
 
+fn is_excluded_dir(path: &Path, config: &ScanConfig) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    config.exclude_dirs.iter().any(|excluded| {
+        if cfg!(windows) {
+            name.eq_ignore_ascii_case(excluded)
+        } else {
+            name == excluded
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn excluded_directories_are_not_traversed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let versions = root.join(".stversions");
+        let trash = root.join(".dtrash/files");
+        fs::create_dir_all(&versions).unwrap();
+        fs::create_dir_all(&trash).unwrap();
+        fs::write(root.join("keep.pacnew"), b"new").unwrap();
+        fs::write(
+            versions.join("old.sync-conflict-20260501-202524-7Q5W4EX.mp4"),
+            b"old",
+        )
+        .unwrap();
+        fs::write(
+            trash.join("IMG_3617-8d722fad.sync-conflict-20260501-202524-7Q5W4EX.jpg"),
+            b"old",
+        )
+        .unwrap();
+        let config = ScanConfig::default();
+        let patterns = Patterns::build(&config).unwrap();
+        let mut directories = Vec::new();
+        let result = scan(
+            &[root.to_path_buf()],
+            &config,
+            &patterns,
+            &AtomicBool::new(false),
+            |event| {
+                if let Event::Directory(path) = event {
+                    directories.push(path.clone());
+                }
+            },
+        )
+        .unwrap();
+        assert!(result.errors.is_empty());
+        assert!(directories.is_empty());
+        assert_eq!(result.groups.len(), 1);
+        assert_eq!(result.groups[0].base.file_name().unwrap(), "keep");
+
+        let config = ScanConfig {
+            exclude_dirs: Vec::new(),
+            ..ScanConfig::default()
+        };
+        let result = scan(
+            &[root.to_path_buf()],
+            &config,
+            &patterns,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(result.groups.len(), 3);
+    }
 
     #[test]
     fn group_ready_follows_directory_completion_and_copy_analysis() {

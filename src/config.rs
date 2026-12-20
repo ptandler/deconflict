@@ -13,6 +13,9 @@ fn workers() -> usize {
 fn in_flight() -> usize {
     64
 }
+fn excluded_dirs() -> Vec<String> {
+    vec![".stversions".into(), ".dtrash".into()]
+}
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CustomPattern {
@@ -45,6 +48,9 @@ where
 pub struct ScanConfig {
     #[serde(default)]
     pub default_dirs: Vec<PathBuf>,
+    /// Directory names skipped during recursive scanning.
+    #[serde(default = "excluded_dirs")]
+    pub exclude_dirs: Vec<String>,
     #[serde(default = "enabled")]
     pub enabled_patterns: Vec<String>,
     #[serde(default, deserialize_with = "custom_patterns")]
@@ -60,6 +66,7 @@ impl Default for ScanConfig {
     fn default() -> Self {
         Self {
             default_dirs: vec![],
+            exclude_dirs: excluded_dirs(),
             enabled_patterns: enabled(),
             patterns: vec![],
             workers: workers(),
@@ -117,5 +124,10 @@ mod tests {
         let empty = Config::parse("[scan]\nenabled_patterns = []\npatterns = []").unwrap();
         assert!(empty.scan.enabled_patterns.is_empty());
         assert!(Config::parse("[scan]\npatterns = [{name = 1, base_name = 'x'}]").is_err());
+        assert_eq!(defaults.scan.exclude_dirs, [".stversions", ".dtrash"]);
+        let cleared = Config::parse("[scan]\nexclude_dirs = []").unwrap();
+        assert!(cleared.scan.exclude_dirs.is_empty());
+        let custom = Config::parse("[scan]\nexclude_dirs = [\"cache\", \".stversions\"]").unwrap();
+        assert_eq!(custom.scan.exclude_dirs, ["cache", ".stversions"]);
     }
 }

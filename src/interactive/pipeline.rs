@@ -79,7 +79,17 @@ pub(crate) struct InteractiveScanRequest<'a> {
     pub(crate) no_conflicts_message: &'a str,
 }
 
+/// A previous TUI run may have left the Windows console in raw mode, which
+/// disables line input and Ctrl+C handling for later CLI prompts.
+fn ensure_line_input_console() {
+    #[cfg(windows)]
+    if io::stdin().is_terminal() {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
+
 pub(crate) fn run_interactive_scan(request: InteractiveScanRequest<'_>) -> Result<(), String> {
+    ensure_line_input_console();
     let InteractiveScanRequest {
         roots,
         scan_config,

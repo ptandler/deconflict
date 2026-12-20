@@ -162,7 +162,7 @@ impl Patterns {
             ("pacman", r"(?P<stem>(?s:.*))\.(?:pacnew|pacsave|pacorig)"),
             (
                 "syncthing",
-                r"(?P<stem>.*?)\.sync-conflict-(?P<stamp>[0-9A-Za-z:+_-]+)-(?P<id>[A-Za-z0-9]+)(?P<ext>\.[^.]+)?",
+                r"(?P<stem>.*?)\.sync-conflict-(?P<stamp>[0-9A-Za-z:+_-]+)-(?P<id>[A-Za-z0-9]+)(?P<suffix>(?:_[A-Za-z0-9]+)*)(?P<ext>\.[^.]+)?",
             ),
             (
                 "dpkg",
@@ -251,8 +251,9 @@ impl Patterns {
             {
                 let base = if p.builtin {
                     format!(
-                        "{}{}",
+                        "{}{}{}",
                         c.name("stem").map_or("", |m| m.as_str()),
+                        c.name("suffix").map_or("", |m| m.as_str()),
                         c.name("ext").map_or("", |m| m.as_str())
                     )
                 } else {
@@ -470,6 +471,24 @@ mod tests {
             .unwrap();
         assert_eq!(syncthing.base_name, "file.txt");
         assert_eq!(syncthing.stamp.as_deref(), Some("20240427-150142"));
+        for (name, base) in [
+            (
+                "PXL_20260501_091637018.sync-conflict-20260501-202524-7Q5W4EX_comp.mp4",
+                "PXL_20260501_091637018_comp.mp4",
+            ),
+            (
+                "PXL_20251211_113029875.sync-conflict-20260501-202524-7Q5W4EX_comp.mp4",
+                "PXL_20251211_113029875_comp.mp4",
+            ),
+            (
+                "PXL_20260501_091637018_comp.sync-conflict-20260501-202524-7Q5W4EX.mp4",
+                "PXL_20260501_091637018_comp.mp4",
+            ),
+        ] {
+            let matched = patterns.match_name(name).unwrap().unwrap();
+            assert_eq!(matched.base_name, base);
+            assert_eq!(matched.stamp.as_deref(), Some("20260501-202524"));
+        }
         assert!(patterns.match_name("foo - Copy.txt").unwrap().is_none());
         let patterns = Patterns::build(&ScanConfig {
             enabled_patterns: vec!["windows-copy".into(), "dpkg".into(), "rpm".into()],

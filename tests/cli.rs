@@ -569,3 +569,106 @@ fn interactive_force_quit_does_not_resolve_or_save_scan_estimate() {
     let key = cache_key([&root]).unwrap();
     assert!(!cache_dir.join(format!("{key}.count")).exists());
 }
+
+#[test]
+#[cfg(unix)]
+fn interactive_cli_does_not_wait_for_gui_tools() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("scan");
+    let cache_dir = temp.path().join("cache");
+    let config = temp.path().join("config.toml");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("photo.jpg"), b"base").unwrap();
+    fs::write(root.join("photo (conflicted copy 2026-01-01).jpg"), b"copy").unwrap();
+    let viewer = temp.path().join("explorer");
+    fs::write(&viewer, "#!/bin/sh\nsleep 30\n").unwrap();
+    fs::set_permissions(&viewer, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(
+        &config,
+        format!(
+            "[general]\ncache_dir = {:?}\n[tools]\nimage_viewer = {:?}\n",
+            cache_dir.to_string_lossy(),
+            viewer.to_string_lossy()
+        ),
+    )
+    .unwrap();
+
+    let started = std::time::Instant::now();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .arg("--config")
+        .arg(&config)
+        .arg("--no-tui")
+        .args(["resolve", "--no-cache", "--dry-run"])
+        .arg(&root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"v\n1\nq\n").unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        if child.try_wait().unwrap().is_some() {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "interactive CLI waited for the GUI tool"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "interactive CLI waited for the GUI tool"
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("launching (GUI)"), "stdout:\n{stdout}");
+}
+
+#[test]
+fn scan_skips_stversions_and_matches_compressed_syncthing_conflicts() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("scan");
+    let cache_dir = temp.path().join("cache");
+    let config = temp.path().join("config.toml");
+    fs::create_dir_all(root.join(".stversions")).unwrap();
+    fs::create_dir_all(root.join(".dtrash/files")).unwrap();
+    fs::write(
+        root.join(".stversions/old.sync-conflict-20260501-202524-7Q5W4EX.mp4"),
+        b"old",
+    )
+    .unwrap();
+    fs::write(
+        root.join(".dtrash/files/IMG_3617-8d722fad.sync-conflict-20260501-202524-7Q5W4EX.jpg"),
+        b"old",
+    )
+    .unwrap();
+    fs::write(root.join("clip_comp.mp4"), b"base").unwrap();
+    fs::write(
+        root.join("clip.sync-conflict-20260501-202524-7Q5W4EX_comp.mp4"),
+        b"copy",
+    )
+    .unwrap();
+    write_config(&config, &cache_dir);
+
+    let output = scan(&config, &root, true);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("clip_comp.mp4"), "stdout:\n{stdout}");
+    assert!(!stdout.contains("clip.mp4"), "stdout:\n{stdout}");
+    assert!(!stdout.contains(".stversions"), "stdout:\n{stdout}");
+    assert!(!stdout.contains(".dtrash"), "stdout:\n{stdout}");
+    assert_eq!(stdout.matches("syncthing").count(), 1, "stdout:\n{stdout}");
+}

@@ -89,6 +89,7 @@ fn run_tool(tool: &Path, args: &[&str], path: &Path) -> Option<String> {
     let mut child = Command::new(tool)
         .args(args)
         .arg(path)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
