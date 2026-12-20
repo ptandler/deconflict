@@ -88,8 +88,11 @@ Built-in patterns: `nextcloud`, `pacman`, `syncthing` (enabled); `dpkg`, `rpm`, 
 ```sh
 mise install
 cargo fmt --all
-cargo clippy --all-targets -- -D warnings
-cargo test --all-targets
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo test --all-targets --locked
+cargo machete
+cargo audit
+cargo deny check
 mise run check        # all Rust checks (CI does the same)
 ```
 

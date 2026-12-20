@@ -10,10 +10,13 @@ For each task you work: when starting and finishing the task, please update plan
 ```
 mise install                 # Rust toolchain; Python 3.13 + uv for the Python test harness
 cargo fmt --all
-cargo test --all-targets
-cargo clippy --all-targets -- -D warnings
+cargo test --all-targets --locked
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo machete
+cargo audit
+cargo deny check
 cargo build --release
-mise run check               # Rust fmt/clippy/tests (CI does same)
+mise run check               # Rust fmt/clippy/tests/machete/audit/deny (CI does same)
 ```
 
 ## Layout

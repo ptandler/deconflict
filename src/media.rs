@@ -305,7 +305,10 @@ fn xml_elements(xml: &str) -> Option<Vec<(String, String, String)>> {
                     let attr = attr.ok()?;
                     if attr.key.as_ref() == b"t" {
                         typ = attr
-                            .decode_and_unescape_value(reader.decoder())
+                            .decoded_and_normalized_value(
+                                quick_xml::XmlVersion::Implicit1_0,
+                                reader.decoder(),
+                            )
                             .ok()?
                             .into_owned();
                     }
@@ -313,15 +316,16 @@ fn xml_elements(xml: &str) -> Option<Vec<(String, String, String)>> {
                 stack.push((name, String::new(), typ));
             }
             Event::Text(e) => {
-                let decoded = e.xml_content().ok()?;
+                let decoded = e.decode().ok()?;
                 let text = quick_xml::escape::unescape(&decoded).ok()?;
                 if let Some(item) = stack.last_mut() {
                     item.1.push_str(&text);
                 }
             }
             Event::CData(e) => {
+                let decoded = e.decode().ok()?;
                 if let Some(item) = stack.last_mut() {
-                    item.1.push_str(&e.xml_content().ok()?);
+                    item.1.push_str(&decoded);
                 }
             }
             Event::GeneralRef(e) => {

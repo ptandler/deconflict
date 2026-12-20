@@ -441,3 +441,12 @@ Status (2026-12-08): complete.
 - [x] Prepared `cargo install` and `cargo binstall` publishing metadata, target-named release assets, package contents, and installation documentation.
 - Validation: 191 Rust tests, formatting, strict Clippy, release build, Cargo package verification, and executable contracts (7 passed, 1 skipped) passed. The focused GUI-command PTY test also passed.
 - Cargo package verification reports the existing lockfile's yanked `pin-project-lite v0.2.18` (through target-specific `js-sys` dependencies); packaging succeeds and the lockfile was left unchanged. Cargo Binstall installation and the GitHub release workflow were not exercised end-to-end.
+
+### Quality gates and dependency cooldown — done (2026-12-20)
+- User requested `cargo-audit` + `cargo-machete`, Dependabot cooldown, audit fixes and a pipeline review because deconflict runs with privileged permissions.
+- Decision recorded: 7-day Dependabot cooldown for Cargo and GitHub Actions, consistent with the user's 4–7 day work-project policy.
+- `mise.toml` and CI now run `cargo machete`, `cargo audit` and `cargo deny check`; CI/release Clippy uses `--all-targets --all-features --locked`, tests use `--locked`, and CI declares read-only `contents` permission.
+- Added `.github/dependabot.yml` with weekly Cargo and GitHub Actions updates and `cooldown.default-days: 7`.
+- Dependency fixes: `serde_json` to 1.0.157, `serde`/`serde_core`/`serde_derive` to 1.0.230, `pin-project-lite` to 0.2.19, `quick-xml` to 0.41.0. `cargo audit` passes with only unmaintained warnings for `chrono` and transitive `paste`.
+- Added `deny.toml`: advisories with yanked denied and `RUSTSEC-2026-0543` ignored until 2027-06-30, SPDX license allowlist, duplicate/wildcard bans reported, and only crates.io sources allowed. Direct git/unknown registries fail the check.
+- Validation: `cargo fmt --all -- --check`, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit` and `cargo deny check` all green.

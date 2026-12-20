@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CI and `mise run check` now run `cargo audit`, `cargo deny check` and `cargo machete` alongside formatting, Clippy and tests.
+- Dependabot checks Cargo and GitHub Actions weekly with a 7-day release cooldown.
+
+### Changed
+- CI and release checks use `--locked`, and Clippy also checks all features.
+
+### Fixed
+- Upgraded `serde_json`, yanked `serde`/`pin-project-lite` packages and `quick-xml` to remove security advisories.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

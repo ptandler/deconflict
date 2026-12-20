@@ -3,13 +3,19 @@ rust = "1.100.0"
 python = "3.13"
 uv = "latest"
 "cargo:cargo-edit" = "latest"
+"cargo:cargo-audit" = "latest"
+"cargo:cargo-deny" = "latest"
+"cargo:cargo-machete" = "latest"
 
 [tasks.check]
-description = "Format check + clippy + tests (CI does the same)"
+description = "Format check + clippy + tests + unused deps + advisories (CI does the same)"
 run = [
     "cargo fmt --all -- --check",
-    "cargo clippy --all-targets -- -D warnings",
-    "cargo test --all-targets",
+    "cargo clippy --all-targets --all-features --locked -- -D warnings",
+    "cargo test --all-targets --locked",
+    "cargo machete",
+    "cargo audit",
+    "cargo deny check",
 ]
 
 [tasks.build]
