@@ -299,16 +299,13 @@ fn xml_elements(xml: &str) -> Option<Vec<(String, String, String)>> {
                 if stack.len() >= 32 {
                     return None;
                 }
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let name = e.local_name().as_ref().to_owned();
                 let mut typ = String::new();
                 for attr in e.attributes() {
                     let attr = attr.ok()?;
-                    if attr.key.as_ref() == b"t" {
+                    if attr.key.as_ref() == "t" {
                         typ = attr
-                            .decoded_and_normalized_value(
-                                quick_xml::XmlVersion::Implicit1_0,
-                                reader.decoder(),
-                            )
+                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                             .ok()?
                             .into_owned();
                     }
@@ -316,20 +313,19 @@ fn xml_elements(xml: &str) -> Option<Vec<(String, String, String)>> {
                 stack.push((name, String::new(), typ));
             }
             Event::Text(e) => {
-                let decoded = e.decode().ok()?;
-                let text = quick_xml::escape::unescape(&decoded).ok()?;
+                let text = e.xml_content(quick_xml::XmlVersion::Implicit1_0);
                 if let Some(item) = stack.last_mut() {
                     item.1.push_str(&text);
                 }
             }
             Event::CData(e) => {
-                let decoded = e.decode().ok()?;
+                let decoded = e.xml_content(quick_xml::XmlVersion::Implicit1_0);
                 if let Some(item) = stack.last_mut() {
                     item.1.push_str(&decoded);
                 }
             }
             Event::GeneralRef(e) => {
-                let reference = format!("&{};", e.decode().ok()?);
+                let reference = format!("&{};", e.as_ref());
                 let text = quick_xml::escape::unescape(&reference).ok()?;
                 if let Some(item) = stack.last_mut() {
                     item.1.push_str(&text);
