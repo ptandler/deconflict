@@ -24,5 +24,5 @@ description = "Release build"
 run = "cargo build --release"
 
 [tasks.dep-update]
-description = "Update and verify direct dependencies one at a time"
+description = "Update and verify dependencies one at a time"
 run = "mise-tasks/dep-update"

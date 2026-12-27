@@ -17,7 +17,7 @@ cargo audit
 cargo deny check
 cargo build --release
 mise run check               # Rust fmt/clippy/tests/machete/audit/deny (CI does same)
-mise run dep-update          # update/check/commit compatible and incompatible direct dependencies individually
+mise run dep-update          # update/check/commit dependencies individually
 ```
 
 ## Layout

@@ -469,8 +469,8 @@ Status (2026-12-08): complete.
 - Validation: repository API confirms auto-merge is enabled, the PR/SHA filter matches an open Dependabot PR, and `git diff --check` passes.
 
 ### Dependency update task (in progress, 2026-12-27)
-- User requested updating project dependencies and a `mise run dep-update` task that discovers available updates, applies them one at a time, runs checks and commits each passing update before continuing, then reports successes and failures.
-- Use `cargo-outdated` for discovery and `cargo-edit`'s `cargo upgrade` for latest manifest requirements, including incompatible releases; test each candidate, revert failures and commit passing updates. Cargo's built-in `cargo update` only refreshes versions allowed by existing requirements.
+- User requested updating direct and transitive dependencies and a `mise run dep-update` task that discovers available updates, applies them one at a time, runs checks and commits each passing update before continuing, then reports successes and failures.
+- Use `cargo-outdated` for discovery and `cargo-edit`'s `cargo upgrade` for direct manifest requirements, including incompatible releases; use `cargo update` for transitive lockfile packages. Test each candidate, revert failures and commit passing updates.
 
 ### PR review guidelines and PRs #2/#12 review (2026-12-27)
 - Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.
