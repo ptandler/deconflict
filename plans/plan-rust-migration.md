@@ -468,9 +468,11 @@ Status (2026-12-08): complete.
 - Enabled repository auto-merge. The existing required approval remains in force; auto-merge waits for that review and does not bypass the ruleset.
 - Validation: repository API confirms auto-merge is enabled, the PR/SHA filter matches an open Dependabot PR, and `git diff --check` passes.
 
-### Dependency update task (in progress, 2026-12-27)
+### Dependency update task (complete, 2026-12-27)
 - User requested updating direct and transitive dependencies and a `mise run dep-update` task that discovers available updates, applies them one at a time, runs checks and commits each passing update before continuing, then reports successes and failures.
-- Use `cargo-outdated` for discovery and `cargo-edit`'s `cargo upgrade` for direct manifest requirements, including incompatible releases; use `cargo update` for transitive lockfile packages. Test each candidate, revert failures and commit passing updates.
+- `mise run dep-update` uses `cargo-outdated` and `cargo-edit`, reports the initial update count and per-update progress, checks each candidate, reverts failures and commits passing updates.
+- Updated 9 direct and 29 transitive dependencies; `mise run check` passed for each committed update. Final dry run reports no available updates.
+- `r-efi` 5.3.0 -> 7.2.0 initially made no lockfile change; updating `getrandom` to 0.4.4 later removed that candidate from the graph.
 
 ### PR review guidelines and PRs #2/#12 review (2026-12-27)
 - Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.

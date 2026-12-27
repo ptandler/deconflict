@@ -8,9 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `mise run dep-update` checks direct and transitive dependency updates individually and commits each passing update.
+- `mise run dep-update` reports the update count and per-update progress while checking and committing direct and transitive dependency updates individually.
 - `cargo arch-lint check` enforces frontend-to-core dependency direction in local checks and CI.
 - arch-lint rejects blanket lint allowances and blocking `block_on` calls in async code.
+
+### Changed
+- Updated 9 direct and 29 transitive Cargo dependencies.
 
 ## [0.3.1] - 2026-12-27
 

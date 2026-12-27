@@ -37,7 +37,8 @@ fi
 updates_json="$(mktemp)"
 candidates_file="$(mktemp)"
 attempted_file="$(mktemp)"
-trap 'rm -f "$updates_json" "$candidates_file" "$attempted_file"' EXIT
+known_file="$(mktemp)"
+trap 'rm -f "$updates_json" "$candidates_file" "$attempted_file" "$known_file"' EXIT
 
 refresh_candidates() {
   if ! cargo outdated --format json >"$updates_json"; then
@@ -87,7 +88,12 @@ if [[ ! -s "$candidates_file" ]]; then
   exit 0
 fi
 
-echo "Available dependency updates:"
+while IFS=$'\t' read -r kind name current target; do
+  printf '%s\t%s\t%s\n' "$kind" "$name" "$current" >>"$known_file"
+done <"$candidates_file"
+total_updates="$(wc -l <"$known_file")"
+processed=0
+echo "Available dependency updates: $total_updates"
 while IFS=$'\t' read -r kind name current target; do
   printf '  %s (%s) %s -> %s\n' "$name" "$kind" "$current" "$target"
 done <"$candidates_file"
@@ -98,19 +104,33 @@ fi
 
 successful=()
 failed=()
+report_progress() {
+  printf 'Progress: %d/%d updates attempted.\n' "$processed" "$total_updates"
+}
+
 while true; do
   if ! refresh_candidates; then
     echo "Error: failed to refresh available dependency updates." >&2
     exit 1
   fi
+  while IFS=$'\t' read -r kind name current target; do
+    key="$kind"$'\t'"$name"$'\t'"$current"
+    if ! grep -Fqx -- "$key" "$known_file"; then
+      printf '%s\n' "$key" >>"$known_file"
+      total_updates=$((total_updates + 1))
+      printf 'New dependency update found; total is now %d.\n' "$total_updates"
+    fi
+  done <"$candidates_file"
   if [[ ! -s "$candidates_file" ]]; then
     break
   fi
   IFS=$'\t' read -r kind name current target <"$candidates_file"
   printf '%s\t%s\t%s\n' "$kind" "$name" "$current" >>"$attempted_file"
 
+  processed=$((processed + 1))
   echo
-  echo "Updating $name ($kind, $current -> $target)..."
+  printf 'Progress %d/%d: updating %s (%s, %s -> %s)...\n' \
+    "$processed" "$total_updates" "$name" "$kind" "$current" "$target"
   stage="lockfile update"
   if [[ "$kind" == direct ]]; then
     stage="manifest upgrade"
@@ -118,6 +138,7 @@ while true; do
       git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
       failed+=("$name ($current -> $target): $stage")
       echo "  Failed during $stage; reverted this update."
+      report_progress
       continue
     }
     stage="lockfile update"
@@ -131,6 +152,7 @@ while true; do
     if git diff --quiet -- Cargo.toml Cargo.lock; then
       echo "  Failed: no manifest or lockfile change was made."
       failed+=("$name ($current -> $target): no change")
+      report_progress
       continue
     fi
 
@@ -150,12 +172,20 @@ while true; do
     failed+=("$name ($current -> $target): $stage")
     echo "  Failed during $stage; reverted this update."
   fi
+  report_progress
   if ! git diff --quiet -- Cargo.toml Cargo.lock ||
     ! git diff --cached --quiet -- Cargo.toml Cargo.lock; then
     echo "Error: Cargo files are not clean after processing $name; stopping." >&2
     exit 1
   fi
 done
+if [[ "$processed" -lt "$total_updates" ]]; then
+  resolved=$((total_updates - processed))
+  printf 'Progress: %d/%d complete (%d updates were resolved by earlier dependency updates).\n' \
+    "$total_updates" "$total_updates" "$resolved"
+else
+  printf 'Progress: %d/%d complete.\n' "$processed" "$total_updates"
+fi
 
 echo
 echo "Successfully applied:"
