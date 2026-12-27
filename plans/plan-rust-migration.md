@@ -450,3 +450,13 @@ Status (2026-12-08): complete.
 - Dependency fixes: `serde_json` to 1.0.157, `serde`/`serde_core`/`serde_derive` to 1.0.230, `pin-project-lite` to 0.2.19, `quick-xml` to 0.41.0. `cargo audit` passes with only unmaintained warnings for `chrono` and transitive `paste`.
 - Added `deny.toml`: advisories with yanked denied and `RUSTSEC-2026-0543` ignored until 2027-06-30, SPDX license allowlist, duplicate/wildcard bans reported, and only crates.io sources allowed. Direct git/unknown registries fail the check.
 - Validation: `cargo fmt --all -- --check`, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit` and `cargo deny check` all green.
+
+### CI, v0.3.0 release and dependency PR triage (2026-12-27)
+- User decision: defer crates.io publishing to reduce maintenance; GitHub Release binaries are the primary distribution. Add x86_64 macOS and aarch64 Linux artifacts. Document mise installs from both release binaries and tagged Git source.
+- Fixed macOS-only PTY assertions that assumed full absolute paths/commands fit in fixed-width TUI panes; title prefixes and the complete selected filename remain covered. All 20 TUI PTY tests pass locally.
+- The v0.3.0 crates.io publish failed because the repository Actions secret was absent; the user chose not to publish to crates.io for now. Release CI was cancelled, so build jobs were skipped.
+- Full local quality gates pass: format, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit` and `cargo deny check`.
+- Nine open Dependabot PRs (#3–#11) still need the CI fix on GitHub and required reviews before merge; the older Pillow PR (#1) conflicts. No PRs were merged because the remote checks remain red and review requirements are unmet.
+- Removed the crates.io publish workflow and Cargo Binstall metadata. Release builds now target x86_64/ARM64 Linux, x86_64/ARM64 macOS and x86_64 Windows on native GitHub runners.
+- README install guidance now covers mise's raw GitHub release assets, mise's Cargo/Git source install, and a local source checkout; release notes no longer claim crates.io publication.
+- Validation: README mise TOML parses with all five platform mappings; formatting, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit`, `cargo deny check`, and `git diff --check` pass. The expanded hosted release matrix still needs validation by a tag run.

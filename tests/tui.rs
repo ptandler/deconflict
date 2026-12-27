@@ -598,11 +598,8 @@ fn tui_titles_selected_conflict_and_shows_full_filename() {
     let old_copy = fixture.root.join("note (conflicted copy 2026-01-01).txt");
     let copy_name = "note (conflicted copy 2026-01-01 123456).txt";
     fs::rename(old_copy, fixture.root.join(copy_name)).expect("rename conflict");
-    let base_path = fixture.root.join("note.txt").display().to_string();
-    let main_title = format!("main - {base_path}");
-    let files_title = format!("files - {base_path}");
-    let main_expected = [main_title.as_str(), "(b) keep both"];
-    let files_expected = [files_title.as_str(), "123456).txt"];
+    let main_expected = ["main - /", "(b) keep both"];
+    let files_expected = ["files - /", "123456).txt"];
     let detail_expected = ["filename: note (conflicted copy 2026-01-01 123456).txt"];
     let output = run_pty_stages(
         &fixture.command_args(),
@@ -688,25 +685,17 @@ fn tui_file_detail_shows_analysis_findings() {
 fn tui_tool_launch_switches_to_details() {
     let _serial = serial();
     let fixture = Fixture::with_diff_tool();
-    let tool = std::env::current_exe()
-        .expect("current exe")
-        .display()
-        .to_string()
-        .replace('\\', "/");
-    let base = fixture.root.join("note.txt").display().to_string();
-    let copy = fixture
-        .root
-        .join("note (conflicted copy 2026-01-01).txt")
-        .display()
-        .to_string();
-    let command = format!("$ {tool} {copy} {base}");
     let output = run_pty_stages(
         &fixture.command_args(),
         &[
             (&["conflicts:1", "(b) keep both"], b"m\t"),
             (&["(x) external diff"], b"x"),
             (
-                &[" details ", "launching: external diff", &command],
+                &[
+                    " details ",
+                    "launching: external diff",
+                    "finished: exit status: 0",
+                ],
                 b"\x03",
             ),
         ],

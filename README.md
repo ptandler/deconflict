@@ -14,33 +14,33 @@ It is similar to the `pacdiff` for Arch's pacman package manager. In order to be
 
 ## Install
 
-### With `mise` from crates.io
+### Prebuilt Release Binaries from GutHub with `mise`
 
-I prefer [`mise`](https://mise.jdx.dev) to install tools. It supports downloading tools from crates.io:
-
-```sh
-mise use -g rust cargo-binstall
-mise use -g cargo:ptandler/deconflict # install from github
-```
-
-### From crates.io
-
-Stable releases will be installable from crates.io (once it's published there):
+[`mise`](https://mise.jdx.dev) can install the standalone binaries attached to GitHub Releases:
 
 ```sh
-cargo install deconflict   # compile from source
-cargo binstall deconflict  # install binary
+mise use -g 'github:ptandler/deconflict'
 ```
 
-`cargo binstall` downloads the matching binary from the GitHub Release when one is
-available; install `cargo-binstall` first if the `binstall` subcommand is missing.
+### Build from Sources from GitHub with `mise`
 
-### From source
+```sh
+mise use -g rust cargo-binstall  # ensure you have rust; you may skip `cargo-binstall`
+mise use -g 'cargo:ptandler/deconflict'
+```
+
+The `mise` Cargo backend builds Git source with Cargo.
+
+
+### Build from a checkout
+
 ```sh
 git clone https://github.com/ptandler/deconflict.git
 cd deconflict
 mise install
-cargo install --path .        # or: cargo build --release
+mise run build
+#  or: cargo install --path .  
+#  or: cargo build --release
 ```
 
 ## Usage
@@ -108,7 +108,10 @@ DECONFLICT_EXECUTABLE="$PWD/target/release/deconflict" \
   uv run --with pytest python -m pytest python/tests/test_executable_contract.py -q
 ```
 
-Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS/Windows binaries (`.github/workflows/release.yml`); prerelease tags such as `v0.3.0-rc.8` become prereleases. Stable tags also publish the crate to crates.io (`.github/workflows/publish.yml`). Tags can point at any branch; merging to `main` is not required.
+Distribution is tag-driven. Any `v*` tag creates a GitHub Release with binaries for
+x86_64 and ARM64 Linux, x86_64 and ARM64 macOS, and x86_64 Windows; prerelease tags
+such as `v0.3.0-rc.8` become prereleases. Tags can point at any branch; merging to
+`main` is not required.
 
 `python/` contains only the executable-contract test harness and the cache-format compatibility reference used by Rust tests.
 

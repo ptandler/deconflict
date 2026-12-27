@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - CI and `mise run check` now run `cargo audit`, `cargo deny check` and `cargo machete` alongside formatting, Clippy and tests.
 - Dependabot checks Cargo and GitHub Actions weekly with a 7-day release cooldown.
+- Release builds now include x86_64 macOS and ARM64 Linux binaries; mise installation from release assets and tagged Git source is documented.
 
 ### Changed
 - CI and release checks use `--locked`, and Clippy also checks all features.
+- GitHub Releases are the sole binary distribution channel; crates.io publishing is deferred.
 
 ### Fixed
 - Upgraded `serde_json`, yanked `serde`/`pin-project-lite` packages and `quick-xml` to remove security advisories.
@@ -23,7 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI file details show the complete selected filename; long conflict filenames retain their distinctive ending in the files list.
 - TUI main, files, details and images panes show the selected conflict path in their border titles.
 - Scan, setup and tool-configuration output list installed tool alternatives and the `[tools]` setting to select them.
-- Stable crate installs are documented for `cargo install` and `cargo binstall`; release binaries use target-specific names with Cargo Binstall metadata.
 
 ### Changed
 - LibreOffice compare actions now open both documents without the unsupported `--compare` switch and are labeled as opening both files.

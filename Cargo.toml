@@ -12,10 +12,6 @@ include = [
     "/LICENSE",
 ]
 
-[package.metadata.binstall]
-pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ binary-ext }"
-pkg-fmt = "bin"
-
 [lib]
 name = "deconflict_core"
 path = "src/lib.rs"
