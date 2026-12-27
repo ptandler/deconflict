@@ -354,7 +354,7 @@ fn text_superset(base: &FileInfo, newest: &FileInfo) -> io::Result<bool> {
     fn lines(info: &FileInfo) -> io::Result<HashSet<String>> {
         let bytes = std::fs::read(&info.path)?;
         // Refuse to recommend from content that no longer matches the analyzed snapshot.
-        if format!("{:x}", Sha256::digest(&bytes)) != info.sha256 {
+        if crate::digest::lower_hex(&Sha256::digest(&bytes)) != info.sha256 {
             return Err(io::Error::other("file changed during recommendation"));
         }
         let text = String::from_utf8_lossy(&bytes);
@@ -632,7 +632,7 @@ fn analyze_open_file(path: &Path, mut file: File) -> io::Result<FileInfo> {
         path: path.into(),
         size: after.len(),
         modified: after.modified()?,
-        sha256: format!("{:x}", hash.finalize()),
+        sha256: crate::digest::lower_hex(&hash.finalize()),
         is_text,
     })
 }
@@ -810,7 +810,10 @@ mod recommendation_tests {
         let info = analyze(&path).unwrap();
         assert!(info.is_text);
         assert_eq!(info.size, 8193);
-        assert_eq!(info.sha256, format!("{:x}", Sha256::digest(&bytes)));
+        assert_eq!(
+            info.sha256,
+            crate::digest::lower_hex(&Sha256::digest(&bytes))
+        );
         bytes[8191] = 0;
         std::fs::write(&path, &bytes).unwrap();
         assert!(!analyze(&path).unwrap().is_text);

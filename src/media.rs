@@ -237,7 +237,10 @@ fn image_fields(path: &Path) -> io::Result<Fields> {
         ("format".into(), format!("{format:?}").to_uppercase()),
     ]);
     if let Some(exif) = decoder.exif_metadata().map_err(io::Error::other)? {
-        fields.insert("exif_sha256".into(), format!("{:x}", Sha256::digest(exif)));
+        fields.insert(
+            "exif_sha256".into(),
+            crate::digest::lower_hex(&Sha256::digest(exif)),
+        );
     }
     Ok(fields)
 }
