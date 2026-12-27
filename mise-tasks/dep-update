@@ -84,7 +84,7 @@ while IFS=$'\t' read -r name current latest; do
   echo "Updating $name ($current -> $latest)..."
   stage="manifest upgrade"
   if cargo upgrade --incompatible allow --package "$name" &&
-    { stage="lockfile update"; cargo update --package "$name"; } &&
+    { stage="lockfile update"; cargo update --package "$name@$latest"; } &&
     { stage="quality checks"; mise run check; }; then
     if git diff --quiet -- Cargo.toml Cargo.lock; then
       echo "  Failed: no manifest or lockfile change was made."
