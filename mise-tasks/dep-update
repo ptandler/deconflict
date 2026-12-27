@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+dry_run=false
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--dry-run" ) ]]; then
+  echo "Usage: mise run dep-update [--dry-run]" >&2
+  exit 2
+fi
+if [[ $# -eq 1 ]]; then
+  dry_run=true
+fi
+
+if ! git diff --cached --quiet; then
+  echo "Error: staged changes detected. Commit or unstage them first." >&2
+  exit 1
+fi
+if ! git diff --quiet -- Cargo.toml Cargo.lock; then
+  echo "Error: Cargo.toml or Cargo.lock has local changes. Commit or stash them first." >&2
+  exit 1
+fi
+
+for command in cargo mise python; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "Error: required command '$command' was not found." >&2
+    exit 1
+  fi
+done
+if ! cargo upgrade --help >/dev/null 2>&1; then
+  echo "Error: cargo upgrade is required (install with: mise install cargo:cargo-edit)." >&2
+  exit 1
+fi
+if ! cargo outdated --help >/dev/null 2>&1; then
+  echo "Error: cargo outdated is required (install with: mise install cargo:cargo-outdated)." >&2
+  exit 1
+fi
+
+updates_json="$(mktemp)"
+candidates_file="$(mktemp)"
+trap 'rm -f "$updates_json" "$candidates_file"' EXIT
+if ! cargo outdated --root-deps-only --format json >"$updates_json"; then
+  echo "Error: failed to check for dependency updates." >&2
+  exit 1
+fi
+
+if ! python -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    data = json.load(source)
+rows = data if isinstance(data, list) else data.get("dependencies", [])
+if not isinstance(rows, list):
+    raise SystemExit("Unexpected cargo-outdated JSON structure")
+
+for row in rows:
+    name = row.get("name", "")
+    current = str(row.get("project") or "")
+    latest = str(row.get("latest") or "")
+    if name and "->" not in name and latest not in ("", "---", "Removed", current):
+        print("\t".join((name, current, latest)))
+' "$updates_json" >"$candidates_file"; then
+  echo "Error: could not parse cargo-outdated results." >&2
+  exit 1
+fi
+
+if [[ ! -s "$candidates_file" ]]; then
+  echo "No dependency updates available."
+  exit 0
+fi
+
+echo "Available direct dependency updates:"
+while IFS=$'\t' read -r name current latest; do
+  printf '  %s %s -> %s\n' "$name" "$current" "$latest"
+done <"$candidates_file"
+if [[ "$dry_run" == true ]]; then
+  echo "Dry run: no dependencies changed."
+  exit 0
+fi
+
+successful=()
+failed=()
+while IFS=$'\t' read -r name current latest; do
+  echo
+  echo "Updating $name ($current -> $latest)..."
+  stage="manifest upgrade"
+  if cargo upgrade --incompatible allow --package "$name" &&
+    { stage="lockfile update"; cargo update --package "$name"; } &&
+    { stage="quality checks"; mise run check; }; then
+    if git diff --quiet -- Cargo.toml Cargo.lock; then
+      echo "  Failed: no manifest or lockfile change was made."
+      failed+=("$name ($current -> $latest): no change")
+      continue
+    fi
+
+    stage="commit"
+    if git add -- Cargo.toml Cargo.lock &&
+      git commit --only -m "chore(deps): update $name" \
+        -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>" \
+        -- Cargo.toml Cargo.lock; then
+      successful+=("$name ($current -> $latest)")
+    else
+      git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
+      failed+=("$name ($current -> $latest): commit")
+      echo "  Failed to commit this update; reverted it."
+    fi
+  else
+    git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
+    failed+=("$name ($current -> $latest): $stage")
+    echo "  Failed during $stage; reverted this update."
+  fi
+  if ! git diff --quiet -- Cargo.toml Cargo.lock ||
+    ! git diff --cached --quiet -- Cargo.toml Cargo.lock; then
+    echo "Error: Cargo files are not clean after processing $name; stopping." >&2
+    exit 1
+  fi
+done <"$candidates_file"
+
+echo
+echo "Successfully applied:"
+if [[ ${#successful[@]} -eq 0 ]]; then
+  echo "  (none)"
+else
+  printf '  %s\n' "${successful[@]}"
+fi
+echo "Failed:"
+if [[ ${#failed[@]} -eq 0 ]]; then
+  echo "  (none)"
+else
+  printf '  %s\n' "${failed[@]}"
+fi
+
+[[ ${#failed[@]} -eq 0 ]]

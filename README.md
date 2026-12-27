@@ -94,6 +94,7 @@ cargo machete
 cargo audit
 cargo deny check
 mise run check        # all Rust checks (CI does the same)
+mise run dep-update   # checks and commits passing updates individually; requires clean Cargo files and no staged changes
 ```
 
 Version 0.3.0 is a re-write in Rust with focus on scanning speed. I tried to optimize

@@ -6,6 +6,7 @@ uv = "latest"
 "cargo:cargo-audit" = "latest"
 "cargo:cargo-deny" = "latest"
 "cargo:cargo-machete" = "latest"
+"cargo:cargo-outdated" = "latest"
 
 [tasks.check]
 description = "Format check + clippy + tests + unused deps + advisories (CI does the same)"
@@ -21,3 +22,7 @@ run = [
 [tasks.build]
 description = "Release build"
 run = "cargo build --release"
+
+[tasks.dep-update]
+description = "Update and verify direct dependencies one at a time"
+run = "mise-tasks/dep-update"
