@@ -32,6 +32,14 @@ jobs:
       - run: cargo audit
       - run: cargo deny check
 
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install --locked arch-lint-cli --version 0.13.1
+      - run: cargo arch-lint check
+
   executable-contract:
     runs-on: ubuntu-latest
     steps:

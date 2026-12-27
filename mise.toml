@@ -7,6 +7,7 @@ uv = "latest"
 "cargo:cargo-deny" = "latest"
 "cargo:cargo-machete" = "latest"
 "cargo:cargo-outdated" = "latest"
+"cargo:arch-lint-cli" = "0.13.1"
 
 [tasks.check]
 description = "Format check + clippy + tests + unused deps + advisories (CI does the same)"
@@ -17,6 +18,7 @@ run = [
     "cargo machete",
     "cargo audit",
     "cargo deny check",
+    "cargo arch-lint check",
 ]
 
 [tasks.build]

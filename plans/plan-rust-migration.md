@@ -476,4 +476,10 @@ Status (2026-12-08): complete.
 - Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.
 - Security review found no concrete vulnerabilities in either PR.
 - Code review found no significant issues in PR #2. PR #12 has one medium-confidence bug: GUI `Child` handles are discarded in `src/interactive/prompt.rs`, so Unix processes may remain unreaped/zombie until process exit; the TUI has a similar existing pattern.
-- Added a concise pull-request review checklist to `AGENTS.md` and `.github/instructions/rust.instructions.md`, covering architecture boundaries, Rust gates, security/filesystem/subprocess safety, platform parity, compatibility and test quality.
+- Added a concise pull-request review checklist to `AGENTS.md` and `.github/instructions/rust.instructions.md`, covering layered dependency direction and concern boundaries, Rust gates, security/filesystem/subprocess safety, platform parity, compatibility and test quality.
+- Architecture is layered as `main -> CLI/TUI frontend -> UI-free core`; the frontend-to-core direction is now enforced by `arch-lint`.
+
+### Architecture check (done, 2026-12-27)
+- Added pinned arch-lint 0.13.1 in mise and as a dedicated Ubuntu CI job; `mise run check` includes `cargo arch-lint check`.
+- Added `arch-lint.toml` to enforce frontend-to-core layering; disabled the unrelated default unwrap rule so the check stays architecture-focused.
+- Validation: full `mise run check` passes; arch-lint analyzes 34 Rust files and reports no violations. The dependency graph contains 62 frontend → core references.

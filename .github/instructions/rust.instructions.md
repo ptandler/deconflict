@@ -58,7 +58,7 @@ applyTo: "rust/**/*.rs"
 ## Pull request review checklist
 
 - Confirm the layered dependency direction: `main -> cli/frontend -> core`. Frontends may depend on core, but core modules must not depend on Clap, terminal rendering, or binary-only code. Flag UI logic in core, direct mutation outside `resolve.rs`, cache writes outside `cache.rs`, discovery/scheduling outside `scan.rs`, or ad-hoc path/config parsing outside `paths.rs`/`config.rs`.
-- Treat architecture enforcement as manual until a deterministic boundary test/linter is added. There is no existing module-dependency or import-layer CI check; `cargo-machete` and `cargo-deny` do not verify this architecture.
+- Run `cargo arch-lint check` to verify the frontend-to-core layer rule in `arch-lint.toml`; treat rule changes as architectural decisions and do not weaken them just to silence a finding.
 - Look for Rust correctness and maintainability issues: ownership/borrowing mistakes, error swallowing, panics, resource leaks, races, blocking I/O in async-adjacent or interactive paths, nondeterministic output, and poor public API/type choices.
 - Perform a security pass on destructive and external operations: path canonicalization/prefixes, traversal, symlinks, TOCTOU, backup/revalidation, subprocess arguments/stdin, terminal state, process reaping, secrets, and unsafe code.
 - Check Linux, macOS and Windows behavior. In particular, verify home/config path resolution, filename case, verbatim/UNC paths, metadata identity, process lifetimes, and PTY/ConPTY assumptions.

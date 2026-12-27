@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `mise run dep-update` checks direct and transitive dependency updates individually and commits each passing update.
+- `cargo arch-lint check` enforces frontend-to-core dependency direction in local checks and CI.
 
 ## [0.3.1] - 2026-12-27
 
