@@ -52,7 +52,7 @@ mise run build
 ```sh
 deconflict                       # scan configured dirs, then interactive resolution/TUI
 deconflict ~/Sync                # scan a specific dir
-deconflict /etc --tui-if-conflicts # skip the TUI when no conflicts are found
+deconflict --tui-if-conflicts    # only show TUI when conflicts are found
 deconflict scan --progress       # list conflicts with live progress
 deconflict resolve --tui         # full-screen TUI
 deconflict resolve --no-tui      # CLI resolver
@@ -134,6 +134,10 @@ Path handling uses `pathlib`-equivalent Rust APIs; external tool defaults are pe
 
 MIT
 
-## Thanks
+## Thanks &  Contributors
 
 This whole project was generated via opencode and I tried several free models. 🙏
+
+And an even bigger _thank you_ to all contributors! :pray:
+
+- @JanWaldhorn - the first Windows user _and_ first contributor :smile:
