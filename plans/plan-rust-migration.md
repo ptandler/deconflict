@@ -486,3 +486,16 @@ Status (2026-12-08): complete.
 - Added `arch-lint.toml` to enforce frontend-to-core layering; disabled the unrelated default unwrap rule so the check stays architecture-focused.
 - Validation: full `mise run check` passes; arch-lint analyzes 34 Rust files and reports no violations. The dependency graph contains 62 frontend → core references.
 - Rule review: enabled `no-blanket-allow` and `no-block-on-in-async` as error gates; both pass with no findings. Deferred broader rules because current reports are noisy or conflict with this synchronous CLI/TUI and its existing public API documentation.
+
+### Conditional TUI startup — done (2026-12-27)
+- User requirement: add `--tui-if-conflicts`; when enabled, do not enter the TUI if the completed scan has no conflicts.
+- Implemented for bare TTY invocation and explicit `resolve --tui`. The same scan session is reused; TUI starts as soon as a conflict appears. A successful empty scan prints `no conflicts found` and exits. Default behavior is unchanged.
+- Documented the flag and added PTY contracts for empty and non-empty bare scans.
+- Validation: formatting, all 194 Rust tests, and strict Clippy passed.
+
+### Conditional TUI empty-scan error handling — done (2026-12-27)
+- User reported that scanning `/etc` with `--tui-if-conflicts` still opened an empty TUI. Reproduced permission errors under protected `/etc` directories.
+- Requirement: skip the TUI when the completed scan has no conflicts even if it has errors; surface the incomplete-scan error and nonzero exit instead of implying the scan succeeded.
+- Changed the empty-result gate to run `Session::finish()` even with scan errors, so its existing incomplete-scan error is reported and the command exits nonzero without entering the TUI. Scans with conflicts still show the TUI and its error view.
+- Added a PTY regression for an empty but incomplete scan.
+- Validation: format, all 195 Rust tests, strict Clippy, release build, and `git diff --check` passed. A release PTY run against `/etc` reported the incomplete scan, exited 2, and did not enter the TUI.

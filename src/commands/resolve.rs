@@ -28,6 +28,7 @@ pub(super) fn run(cli: &Cli, args: ResolveArgs) -> Result<(), String> {
                 refresh: args.refresh,
                 dry_run: args.dry_run,
                 show_progress: args.progress && !args.no_progress,
+                tui_if_conflicts: cli.tui_if_conflicts,
             },
         );
     }

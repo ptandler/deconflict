@@ -137,6 +137,15 @@ impl Fixture {
         ]
     }
 
+    fn bare_command_args(&self) -> Vec<String> {
+        vec![
+            "--config".into(),
+            self.config.display().to_string(),
+            "--tui-if-conflicts".into(),
+            self.root.display().to_string(),
+        ]
+    }
+
     fn contents_unchanged(&self) {
         assert_eq!(
             fs::read_to_string(self.root.join("note.txt")).expect("base"),
@@ -166,6 +175,7 @@ fn run_pty(args: &[String], keys: &[u8], expected: &[&str]) -> String {
 struct PtyOutput {
     bytes: Vec<u8>,
     screens: Vec<String>,
+    success: bool,
 }
 
 fn run_pty_capture(
@@ -252,19 +262,23 @@ fn run_pty_capture(
         .recv_timeout(Duration::from_secs(15))
         .expect("TUI did not exit after keys")
         .expect("wait");
-    assert!(status.success(), "TUI exited with {status}");
-
     drop(writer);
     while let Ok(chunk) = output_rx.recv_timeout(Duration::from_millis(200)) {
         screen.process(&chunk);
         bytes.extend(chunk);
     }
     screens.push(screen.screen().contents());
-    PtyOutput { bytes, screens }
+    PtyOutput {
+        bytes,
+        screens,
+        success: status.success(),
+    }
 }
 
 fn run_pty_raw(args: &[String], stages: &[(&[&str], &[u8])], env_vars: &[(&str, &str)]) -> Vec<u8> {
-    run_pty_capture(args, stages, env_vars).bytes
+    let run = run_pty_capture(args, stages, env_vars);
+    assert!(run.success, "TUI command exited unsuccessfully");
+    run.bytes
 }
 
 fn run_pty_stages(args: &[String], stages: &[(&[&str], &[u8])]) -> String {
@@ -277,6 +291,7 @@ fn run_pty_stages_env(
     env_vars: &[(&str, &str)],
 ) -> String {
     let run = run_pty_capture(args, stages, env_vars);
+    assert!(run.success, "TUI command exited unsuccessfully");
     let mut output = run.screens.join("\n");
     output.push('\n');
     output.push_str(&strip_ansi_codes(&String::from_utf8_lossy(&run.bytes)));
@@ -440,6 +455,73 @@ fn tui_without_conflicts_starts_on_log_tab_and_offers_quit() {
         "output:\n{output}"
     );
     assert!(!fixture.backup.exists());
+    drop(fixture.temp);
+}
+
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
+fn tui_if_conflicts_skips_tui_for_empty_bare_scan() {
+    let _serial = serial();
+    let fixture = Fixture::empty();
+    let bytes = run_pty_raw(&fixture.bare_command_args(), &[], &[]);
+    let output = String::from_utf8_lossy(&bytes);
+    assert!(
+        contains_text(&output, "no conflicts found"),
+        "output:\n{}",
+        strip_ansi_codes(&output)
+    );
+    assert!(
+        !output.contains("\u{1b}[?1049h"),
+        "empty scan unexpectedly entered the alternate screen"
+    );
+    drop(fixture.temp);
+}
+
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
+fn tui_if_conflicts_reports_empty_incomplete_scan_without_tui() {
+    let _serial = serial();
+    let fixture = Fixture::empty();
+    let mut args = fixture.bare_command_args();
+    args.pop();
+    args.push(fixture.root.join("missing").display().to_string());
+
+    let run = run_pty_capture(&args, &[], &[]);
+    let output = String::from_utf8_lossy(&run.bytes);
+    assert!(!run.success, "incomplete scan unexpectedly succeeded");
+    assert!(
+        contains_text(&output, "scan incomplete; refusing to resolve"),
+        "output:\n{}",
+        strip_ansi_codes(&output)
+    );
+    assert!(
+        !output.contains("\u{1b}[?1049h"),
+        "empty incomplete scan unexpectedly entered the alternate screen"
+    );
+    drop(fixture.temp);
+}
+
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
+fn tui_if_conflicts_starts_tui_when_bare_scan_finds_conflicts() {
+    let _serial = serial();
+    let fixture = Fixture::new();
+    let output = run_pty(
+        &fixture.bare_command_args(),
+        b"q",
+        &["conflicts:1", "(q) quit"],
+    );
+    assert!(contains_text(&output, "keep base"), "output:\n{output}");
+    fixture.contents_unchanged();
     drop(fixture.temp);
 }
 
