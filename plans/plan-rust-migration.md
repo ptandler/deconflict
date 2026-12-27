@@ -460,3 +460,10 @@ Status (2026-12-08): complete.
 - Removed the crates.io publish workflow and Cargo Binstall metadata. Release builds now target x86_64/ARM64 Linux, x86_64/ARM64 macOS and x86_64 Windows on native GitHub runners.
 - README install guidance now covers mise's raw GitHub release assets, mise's Cargo/Git source install, and a local source checkout; release notes no longer claim crates.io publication.
 - Validation: README mise TOML parses with all five platform mappings; formatting, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit`, `cargo deny check`, and `git diff --check` pass. The expanded hosted release matrix still needs validation by a tag run.
+
+### Dependabot auto-merge (2026-12-27)
+- User requested automatically merging Dependabot updates after CI succeeds.
+- Repository auto-merge is disabled; the `main` ruleset requires one approval but does not require CI status checks. Automation must gate on successful CI explicitly and preserve the existing review requirement.
+- Added a `workflow_run` handler that enables squash auto-merge only after successful `ci` on the Dependabot PR's current head SHA. It uses only GitHub API metadata and does not check out or execute PR code.
+- Enabled repository auto-merge. The existing required approval remains in force; auto-merge waits for that review and does not bypass the ruleset.
+- Validation: repository API confirms auto-merge is enabled, the PR/SHA filter matches an open Dependabot PR, and `git diff --check` passes.
