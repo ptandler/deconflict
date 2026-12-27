@@ -483,3 +483,4 @@ Status (2026-12-08): complete.
 - Added pinned arch-lint 0.13.1 in mise and as a dedicated Ubuntu CI job; `mise run check` includes `cargo arch-lint check`.
 - Added `arch-lint.toml` to enforce frontend-to-core layering; disabled the unrelated default unwrap rule so the check stays architecture-focused.
 - Validation: full `mise run check` passes; arch-lint analyzes 34 Rust files and reports no violations. The dependency graph contains 62 frontend → core references.
+- Rule review: enabled `no-blanket-allow` and `no-block-on-in-async` as error gates; both pass with no findings. Deferred broader rules because current reports are noisy or conflict with this synchronous CLI/TUI and its existing public API documentation.

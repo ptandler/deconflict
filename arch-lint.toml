@@ -4,6 +4,16 @@ fail_on = "error"
 [rules.no-unwrap-expect]
 enabled = false
 
+[rules.no-blanket-allow]
+enabled = true
+severity = "error"
+allow_in_tests = true
+
+[rules.no-block-on-in-async]
+enabled = true
+severity = "error"
+allow_in_tests = true
+
 [[scopes]]
 name = "frontend"
 paths = [
