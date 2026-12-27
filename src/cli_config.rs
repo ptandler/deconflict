@@ -2,6 +2,7 @@ use crate::cli::Cli;
 use deconflict_core::{
     config::{Config, ScanConfig},
     media::Tools as MediaTools,
+    paths,
     patterns::Patterns,
     tools,
 };
@@ -9,15 +10,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-
-pub(crate) fn expand(path: &str) -> PathBuf {
-    if let Some(rest) = path.strip_prefix("~/") {
-        if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join(rest);
-        }
-    }
-    PathBuf::from(path)
-}
 
 pub(crate) fn load_config(path: Option<&Path>) -> Result<(Config, ScanConfig), String> {
     let config = match path {
@@ -27,15 +19,7 @@ pub(crate) fn load_config(path: Option<&Path>) -> Result<(Config, ScanConfig), S
             Config::parse(&text).map_err(|e| format!("could not parse config: {e}"))?
         }
         None => {
-            let xdg = std::env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    std::env::var_os("HOME")
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| PathBuf::from("."))
-                        .join(".config")
-                });
-            let path = xdg.join("deconflict/config.toml");
+            let path = default_config_path();
             match fs::read_to_string(&path) {
                 Ok(text) => Config::parse(&text).unwrap_or_default(),
                 Err(_) => Config::default(),
@@ -85,13 +69,10 @@ pub(crate) fn effective_scan(
 
 pub(crate) fn default_config_path() -> PathBuf {
     let xdg = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join(".config")
-        });
+        .or_else(|| paths::home_dir().map(|home| home.join(".config")))
+        .unwrap_or_else(|| PathBuf::from("."));
     xdg.join("deconflict/config.toml")
 }
 
@@ -101,7 +82,7 @@ pub(crate) fn general_cache(config: &Config) -> PathBuf {
         .get("cache_dir")
         .and_then(toml::Value::as_str)
         .unwrap_or("~/.cache/deconflict");
-    expand(value)
+    paths::expand_tilde(value)
 }
 
 pub(crate) fn general_backup(config: &Config) -> PathBuf {
@@ -110,7 +91,7 @@ pub(crate) fn general_backup(config: &Config) -> PathBuf {
         .get("backup_dir")
         .and_then(toml::Value::as_str)
         .unwrap_or("~/deconflict-backups");
-    expand(value)
+    paths::expand_tilde(value)
 }
 
 pub(crate) fn media_tools(config: &Config) -> MediaTools {

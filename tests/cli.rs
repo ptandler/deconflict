@@ -569,3 +569,123 @@ fn interactive_force_quit_does_not_resolve_or_save_scan_estimate() {
     let key = cache_key([&root]).unwrap();
     assert!(!cache_dir.join(format!("{key}.count")).exists());
 }
+
+#[test]
+fn setup_uses_userprofile_when_home_is_unset() {
+    let temp = tempfile::tempdir().unwrap();
+    let profile = temp.path().join("profile");
+    fs::create_dir(&profile).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .arg("setup")
+        .env_remove("HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env("USERPROFILE", &profile)
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    for expected in [
+        format!(
+            "config file: {}",
+            profile
+                .join(".config")
+                .join("deconflict/config.toml")
+                .display()
+        ),
+        format!(
+            "backup dir:  {}",
+            profile.join("deconflict-backups").display()
+        ),
+        format!(
+            "cache dir:   {}",
+            profile.join(".cache/deconflict").display()
+        ),
+    ] {
+        assert!(
+            stdout.contains(&expected),
+            "missing {expected:?} in:\n{stdout}"
+        );
+    }
+    assert!(
+        !stdout.contains("~/"),
+        "unexpanded tilde path in:\n{stdout}"
+    );
+}
+
+#[test]
+fn scan_legacy_group_label_is_not_doubly_pluralized() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache_dir = temp.path().join("cache");
+    let config = temp.path().join("config.toml");
+    write_config(&config, &cache_dir);
+
+    let plural = temp.path().join("plural");
+    fs::create_dir(&plural).unwrap();
+    fs::write(plural.join("a.pacnew"), b"a").unwrap();
+    fs::write(plural.join("b.pacnew"), b"b").unwrap();
+    let output = scan(&config, &plural, true);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("2 conflict group(s)"), "stdout:\n{stdout}");
+    assert!(!stdout.contains("group(s)s"), "stdout:\n{stdout}");
+
+    let singular = temp.path().join("singular");
+    fs::create_dir(&singular).unwrap();
+    fs::write(singular.join("only.pacnew"), b"one").unwrap();
+    let output = scan(&config, &singular, true);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("1 conflict group(s)"), "stdout:\n{stdout}");
+    assert!(!stdout.contains("group(s)s"), "stdout:\n{stdout}");
+}
+
+#[test]
+fn init_config_template_is_valid_for_scanning() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("config.toml");
+    let output = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .args(["init-config", "--path"])
+        .arg(&config)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let root = temp.path().join("scan");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("file"), b"base").unwrap();
+    fs::write(root.join("file.pacnew"), b"copy").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .arg("--config")
+        .arg(&config)
+        .arg("scan")
+        .arg("--no-cache")
+        .arg("--no-progress")
+        .arg(&root)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "stderr: {}\nstdout: {stdout}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("1 conflict group(s)"), "stdout:\n{stdout}");
+}

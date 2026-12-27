@@ -136,9 +136,10 @@ impl Tools {
             let Some(path) = which(&candidate) else {
                 continue;
             };
-            let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
+            let canonical = crate::paths::canonicalize(&path).unwrap_or_else(|_| path.clone());
             if found.iter().all(|existing| {
-                existing.canonicalize().unwrap_or_else(|_| existing.clone()) != canonical
+                crate::paths::canonicalize(existing).unwrap_or_else(|_| existing.clone())
+                    != canonical
             }) {
                 found.push(path);
             }

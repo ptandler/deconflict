@@ -209,7 +209,7 @@ fn resolved(path: &Path) -> io::Result<PathBuf> {
             Component::CurDir => (),
             other => result.push(other.as_os_str()),
         }
-        if let Ok(canonical) = fs::canonicalize(&result) {
+        if let Ok(canonical) = crate::paths::canonicalize(&result) {
             result = canonical;
         }
     }
@@ -303,7 +303,7 @@ mod tests {
             "da39a3ee5e6b4b0d"
         );
         let dir = tempfile::tempdir().unwrap();
-        let canonical = dir.path().canonicalize().unwrap();
+        let canonical = crate::paths::canonicalize(dir.path()).unwrap();
         let key = cache_key([dir.path()]).unwrap();
         assert_eq!(key, cache_key([canonical]).unwrap());
         assert_eq!(key.len(), 16);

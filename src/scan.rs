@@ -272,7 +272,7 @@ pub fn scan<F: FnMut(&Event)>(
                         Directory::Open(path, entries) => {
                             Job::Directory(Directory::Open(path, entries))
                         }
-                        Directory::New(path) => match fs::canonicalize(&path) {
+                        Directory::New(path) => match crate::paths::canonicalize(&path) {
                             Ok(identity) if visited.insert(identity.clone()) => {
                                 directory_states.entry(identity.clone()).or_default();
                                 Job::Directory(Directory::New(identity))
@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn group_ready_follows_directory_completion_and_copy_analysis() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
+        let root = crate::paths::canonicalize(dir.path()).unwrap();
         let base = root.join("item");
         let copy = root.join("item.pacnew");
         fs::write(&base, b"base").unwrap();
@@ -757,7 +757,7 @@ mod tests {
     #[test]
     fn directories_and_analyses_both_make_progress() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
+        let root = crate::paths::canonicalize(dir.path()).unwrap();
         let first = root.join("first");
         let second = root.join("second");
         fs::create_dir(&first).unwrap();

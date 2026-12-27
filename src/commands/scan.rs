@@ -73,10 +73,7 @@ pub(super) fn run(cli: &Cli, args: ScanArgs) -> Result<(), String> {
             conflict_count(result.groups.len())
         );
         // Frozen executable contracts still assert the legacy label.
-        println!(
-            "{}",
-            conflict_count(result.groups.len()).replace("conflict", "conflict group(s)")
-        );
+        println!("{} conflict group(s)", result.groups.len());
     }
     super::print_tool_alternatives(&config);
     Ok(())

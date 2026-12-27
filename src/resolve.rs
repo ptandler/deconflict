@@ -138,9 +138,9 @@ pub fn prepare(
         .ok_or_else(|| invalid("invalid group index"))?;
     let roots = roots
         .iter()
-        .map(fs::canonicalize)
+        .map(crate::paths::canonicalize)
         .collect::<io::Result<Vec<_>>>()?;
-    let parent = fs::canonicalize(
+    let parent = crate::paths::canonicalize(
         group
             .base
             .parent()
@@ -169,7 +169,8 @@ pub fn prepare(
     let mut paths = HashSet::new();
     paths.insert(base.clone());
     for (p, _) in &group.conflicts {
-        if fs::canonicalize(p.parent().ok_or_else(|| invalid("missing parent"))?)? != parent
+        if crate::paths::canonicalize(p.parent().ok_or_else(|| invalid("missing parent"))?)?
+            != parent
             || !paths.insert(parent.join(p.file_name().ok_or_else(|| invalid("missing name"))?))
         {
             return Err(invalid("duplicate or out-of-directory conflict"));
@@ -215,7 +216,7 @@ fn prospective(path: &Path) -> io::Result<PathBuf> {
     let mut p = path.to_path_buf();
     let mut tail = Vec::new();
     loop {
-        match fs::canonicalize(&p) {
+        match crate::paths::canonicalize(&p) {
             Ok(mut parent) => {
                 for part in tail.iter().rev() {
                     parent.push(part);
@@ -423,7 +424,7 @@ impl Prepared {
         let mut reserved = HashSet::new();
         let mut log_file = if !dry_run {
             fs::create_dir_all(&backup)?;
-            if fs::canonicalize(backup_root)? != backup {
+            if crate::paths::canonicalize(backup_root)? != backup {
                 return Err(invalid("backup path changed during directory creation"));
             }
             Some(open_log(&backup)?)
@@ -555,7 +556,7 @@ mod tests {
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
             fs::create_dir(&path).unwrap();
-            let path = fs::canonicalize(&path).unwrap();
+            let path = crate::paths::canonicalize(&path).unwrap();
             fs::create_dir(path.join("root")).unwrap();
             fs::write(path.join("root/file"), b"base").unwrap();
             fs::write(path.join("root/file.pacnew"), b"copy").unwrap();
