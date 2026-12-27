@@ -64,13 +64,21 @@ pub(crate) fn run(cli: &Cli, options: TuiOptions<'_>) -> Result<(), String> {
 
     let mut terminal = enter_terminal()?;
     let mut app = App::new();
-    let loop_result = event_loop(
-        &mut terminal,
-        &mut app,
-        &mut session,
-        &config,
-        &external_tools,
-    );
+    let loop_result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        event_loop(
+            &mut terminal,
+            &mut app,
+            &mut session,
+            &config,
+            &external_tools,
+        )
+    })) {
+        Ok(result) => result,
+        Err(payload) => {
+            let _ = leave_terminal(&mut terminal);
+            std::panic::resume_unwind(payload);
+        }
+    };
     let wait_with_progress =
         !(session.force_quit_requested() || session.scan_complete() && session.analysis_complete());
     leave_terminal(&mut terminal)?;

@@ -262,7 +262,6 @@ fn run_tool_action(
         eprintln!("no matching file is available for this action");
         return;
     }
-    let mut gui_processes = Vec::new();
     for command in commands {
         println!(
             "launching ({}): {}",
@@ -270,6 +269,8 @@ fn run_tool_action(
             display_command(&command)
         );
         if command.mode == ToolMode::Gui {
+            // GUI launchers can stay alive as long as their window is open; do not
+            // block the interactive prompt waiting for them.
             match Command::new(&command.program)
                 .args(&command.args)
                 .stdin(Stdio::null())
@@ -277,7 +278,7 @@ fn run_tool_action(
                 .stderr(Stdio::null())
                 .spawn()
             {
-                Ok(child) => gui_processes.push((command.program, child)),
+                Ok(_child) => {}
                 Err(error) => eprintln!("cannot launch {}: {error}", command.program.display()),
             }
         } else {
@@ -286,13 +287,6 @@ fn run_tool_action(
                 Ok(status) => eprintln!("tool exited with {status}"),
                 Err(error) => eprintln!("cannot launch {}: {error}", command.program.display()),
             }
-        }
-    }
-    for (program, mut child) in gui_processes {
-        match child.wait() {
-            Ok(status) if status.success() => {}
-            Ok(status) => eprintln!("tool exited with {status}"),
-            Err(error) => eprintln!("cannot wait for {}: {error}", program.display()),
         }
     }
 }

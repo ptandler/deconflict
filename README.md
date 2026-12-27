@@ -75,7 +75,7 @@ For each conflict group choose base, a copy, keep both, skip, diff, view/edit, m
 
 ## Config
 
-`deconflict init-config` writes a documented template to `~/.config/deconflict/config.toml`. `[scan.default_dirs]` and `[scan.enabled_patterns]` are the usual starting points. `[file_types]` maps text, audio, image, video, office and kdbx files to view tools; `[tools]` contains external tool paths.
+`deconflict init-config` writes a documented template to `~/.config/deconflict/config.toml`. `[scan.default_dirs]`, `[scan.enabled_patterns]` and `[scan.exclude_dirs]` (directory names skipped while scanning; defaults to `[".stversions", ".dtrash"]`) are the usual starting points. `[file_types]` maps text, audio, image, video, office and kdbx files to view tools; `[tools]` contains external tool paths.
 
 The system default opener is preferred for audio, images, office documents and video,
 followed by installed specialized tools. `scan`, `setup`, and `config tools` show

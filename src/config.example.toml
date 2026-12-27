@@ -4,6 +4,8 @@
 [scan]
 # Directories scanned recursively when no --dir is given.
 default_dirs = []
+# Directory names skipped during scanning (Syncthing versioning, Digicam trash).
+exclude_dirs = [".stversions", ".dtrash"]
 
 # Pattern groups enabled by name (see built-in patterns + custom below).
 enabled_patterns = ["nextcloud", "pacman", "syncthing"]
