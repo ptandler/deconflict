@@ -1,0 +1,43 @@
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable squash auto-merge for the passing Dependabot PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          pr_number="$(gh pr list \
+            --repo "$GH_REPO" \
+            --head "$HEAD_BRANCH" \
+            --state open \
+            --json number,author,headRefOid |
+            jq -r --arg sha "$HEAD_SHA" \
+              '.[] | select((.author.login == "app/dependabot" or .author.login == "dependabot[bot]") and .headRefOid == $sha) | .number' |
+            head -n 1)"
+
+          if [ -z "$pr_number" ]; then
+            echo "::notice::No open Dependabot PR matches this successful CI run."
+            exit 0
+          fi
+
+          gh pr merge "$pr_number" --repo "$GH_REPO" --auto --squash

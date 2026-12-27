@@ -10,10 +10,15 @@ For each task you work: when starting and finishing the task, please update plan
 ```
 mise install                 # Rust toolchain; Python 3.13 + uv for the Python test harness
 cargo fmt --all
-cargo test --all-targets
-cargo clippy --all-targets -- -D warnings
+cargo test --all-targets --locked
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo machete
+cargo audit
+cargo deny check
+cargo arch-lint check
 cargo build --release
-mise run check               # Rust fmt/clippy/tests (CI does same)
+mise run check               # Rust fmt/clippy/tests/machete/audit/deny/architecture (CI does same)
+mise run dep-update          # update/check/commit dependencies individually
 ```
 
 ## Layout
@@ -44,6 +49,17 @@ plans/           main migration plan and related plans
 - Edit `CHANGELOG.md`
 - Keep `[Unreleased]` section for things done since last release 
 - Follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format
+
+## Pull request review guidelines
+
+- Verify concern boundaries: mutations remain in `src/resolve.rs`, cache writes in `src/cache.rs`, discovery/scheduling in `src/scan.rs`, and config/path parsing in `src/config.rs`/`src/paths.rs`. Flag UI presentation, mutation, or terminal behavior leaking into core modules.
+- Run `cargo arch-lint check` to enforce the frontend-to-core dependency direction configured in `arch-lint.toml`; update rules deliberately when architecture changes.
+- Apply Rust quality gates: `cargo fmt --all -- --check`, `cargo test --all-targets --locked`, strict Clippy, and release executable contracts for CLI changes. Prefer typed errors, `?`, ownership, bounded concurrency, deterministic output, and focused public APIs.
+- Check security explicitly: path traversal, symlinks and canonicalization, destructive operations, backup-first mutation, TOCTOU races, external subprocess arguments/stdin, terminal raw modes, process reaping, secrets, and unsafe code.
+- Check platform parity, especially Windows: case-insensitive exclusions, verbatim/UNC paths, `HOME`/`USERPROFILE`, line endings, PTY/ConPTY limits, file metadata, path separators, and GUI process behavior.
+- Review behavior and compatibility: existing CLI/TUI contracts, regex/custom-pattern semantics, loser/winner semantics, cache formats, decision logs, `--dry-run` no-write guarantees, and cancellation/partial-scan safety.
+- Review tests for the observable behavior and edges; public behavior belongs in `tests/`, private implementation in `src/...`. Include Unix/Windows branches and note platform limitations rather than claiming parity without evidence.
+- Report only concrete, high-confidence bugs or security issues with file/line references and a minimal fix. Separate architecture/process recommendations from merge-blocking findings.
 
 ## Versioning
 

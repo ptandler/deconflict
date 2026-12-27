@@ -7,11 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `mise run dep-update` reports the update count and per-update progress while checking and committing direct and transitive dependency updates individually.
+- `cargo arch-lint check` enforces frontend-to-core dependency direction in local checks and CI.
+- arch-lint rejects blanket lint allowances and blocking `block_on` calls in async code.
+
+### Changed
+- Updated 9 direct and 29 transitive Cargo dependencies.
+
 ### Fixed
 - Windows default config, cache and backup paths now fall back to `USERPROFILE` when `HOME` is unset, and `~/` paths expand correctly.
 - Windows canonical paths no longer include the `\\?\` verbatim prefix in output, reports and decision logs.
 - The scan summary no longer prints `conflict group(s)s`.
 - The `init-config` template's example custom pattern now defines the required named `base` group.
+
+## [0.3.1] - 2026-12-27
+
+### Added
+- CI and `mise run check` now run `cargo audit`, `cargo deny check` and `cargo machete` alongside formatting, Clippy and tests.
+- Dependabot checks Cargo and GitHub Actions weekly with a 7-day release cooldown.
+- Release builds now include x86_64 macOS and ARM64 Linux binaries; mise installation from release assets and tagged Git source is documented.
+
+### Changed
+- CI and release checks use `--locked`, and Clippy also checks all features.
+- GitHub Releases are the sole binary distribution channel; crates.io publishing is deferred.
+
+### Fixed
+- Upgraded `serde_json`, yanked `serde`/`pin-project-lite` packages and `quick-xml` to remove security advisories.
 
 ## [0.3.0] - 2026-12-17
 
@@ -19,7 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI file details show the complete selected filename; long conflict filenames retain their distinctive ending in the files list.
 - TUI main, files, details and images panes show the selected conflict path in their border titles.
 - Scan, setup and tool-configuration output list installed tool alternatives and the `[tools]` setting to select them.
-- Stable crate installs are documented for `cargo install` and `cargo binstall`; release binaries use target-specific names with Cargo Binstall metadata.
 
 ### Changed
 - LibreOffice compare actions now open both documents without the unsupported `--compare` switch and are labeled as opening both files.

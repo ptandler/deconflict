@@ -55,6 +55,17 @@ applyTo: "rust/**/*.rs"
 - Preserve deterministic output ordering despite parallel discovery and analysis.
 - Cancellation must stop scheduling and not mutate sources.
 
+## Pull request review checklist
+
+- Confirm the layered dependency direction: `main -> cli/frontend -> core`. Frontends may depend on core, but core modules must not depend on Clap, terminal rendering, or binary-only code. Flag UI logic in core, direct mutation outside `resolve.rs`, cache writes outside `cache.rs`, discovery/scheduling outside `scan.rs`, or ad-hoc path/config parsing outside `paths.rs`/`config.rs`.
+- Run `cargo arch-lint check` to verify the frontend-to-core layer rule in `arch-lint.toml`; treat rule changes as architectural decisions and do not weaken them just to silence a finding.
+- Look for Rust correctness and maintainability issues: ownership/borrowing mistakes, error swallowing, panics, resource leaks, races, blocking I/O in async-adjacent or interactive paths, nondeterministic output, and poor public API/type choices.
+- Perform a security pass on destructive and external operations: path canonicalization/prefixes, traversal, symlinks, TOCTOU, backup/revalidation, subprocess arguments/stdin, terminal state, process reaping, secrets, and unsafe code.
+- Check Linux, macOS and Windows behavior. In particular, verify home/config path resolution, filename case, verbatim/UNC paths, metadata identity, process lifetimes, and PTY/ConPTY assumptions.
+- Check compatibility: CLI exits/output, TUI behavior, custom regex, cache/decision-log formats, loser/winner semantics, `--dry-run`, cancellation, and partial/failed scans.
+- Require regressions for public behavior in `tests/`; private implementation tests belong beside code. Test success, failure, cancellation, changed/missing files, symlinks and platform branches as applicable.
+- Report concrete merge-blocking findings with file/line references and a minimal fix. Treat speculative, style-only and unmeasured performance observations as recommendations unless they cause a demonstrated defect.
+
 ## Quality gates
 
 - Run `cargo fmt --all -- --check`.

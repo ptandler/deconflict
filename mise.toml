@@ -3,15 +3,28 @@ rust = "1.100.0"
 python = "3.13"
 uv = "latest"
 "cargo:cargo-edit" = "latest"
+"cargo:cargo-audit" = "latest"
+"cargo:cargo-deny" = "latest"
+"cargo:cargo-machete" = "latest"
+"cargo:cargo-outdated" = "latest"
+"cargo:arch-lint-cli" = "0.13.1"
 
 [tasks.check]
-description = "Format check + clippy + tests (CI does the same)"
+description = "Format check + clippy + tests + unused deps + advisories (CI does the same)"
 run = [
     "cargo fmt --all -- --check",
-    "cargo clippy --all-targets -- -D warnings",
-    "cargo test --all-targets",
+    "cargo clippy --all-targets --all-features --locked -- -D warnings",
+    "cargo test --all-targets --locked",
+    "cargo machete",
+    "cargo audit",
+    "cargo deny check",
+    "cargo arch-lint check",
 ]
 
 [tasks.build]
 description = "Release build"
 run = "cargo build --release"
+
+[tasks.dep-update]
+description = "Update and verify dependencies one at a time"
+run = "mise-tasks/dep-update"

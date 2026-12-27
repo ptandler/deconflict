@@ -441,3 +441,48 @@ Status (2026-12-08): complete.
 - [x] Prepared `cargo install` and `cargo binstall` publishing metadata, target-named release assets, package contents, and installation documentation.
 - Validation: 191 Rust tests, formatting, strict Clippy, release build, Cargo package verification, and executable contracts (7 passed, 1 skipped) passed. The focused GUI-command PTY test also passed.
 - Cargo package verification reports the existing lockfile's yanked `pin-project-lite v0.2.18` (through target-specific `js-sys` dependencies); packaging succeeds and the lockfile was left unchanged. Cargo Binstall installation and the GitHub release workflow were not exercised end-to-end.
+
+### Quality gates and dependency cooldown — done (2026-12-20)
+- User requested `cargo-audit` + `cargo-machete`, Dependabot cooldown, audit fixes and a pipeline review because deconflict runs with privileged permissions.
+- Decision recorded: 7-day Dependabot cooldown for Cargo and GitHub Actions, consistent with the user's 4–7 day work-project policy.
+- `mise.toml` and CI now run `cargo machete`, `cargo audit` and `cargo deny check`; CI/release Clippy uses `--all-targets --all-features --locked`, tests use `--locked`, and CI declares read-only `contents` permission.
+- Added `.github/dependabot.yml` with weekly Cargo and GitHub Actions updates and `cooldown.default-days: 7`.
+- Dependency fixes: `serde_json` to 1.0.157, `serde`/`serde_core`/`serde_derive` to 1.0.230, `pin-project-lite` to 0.2.19, `quick-xml` to 0.41.0. `cargo audit` passes with only unmaintained warnings for `chrono` and transitive `paste`.
+- Added `deny.toml`: advisories with yanked denied and `RUSTSEC-2026-0543` ignored until 2027-06-30, SPDX license allowlist, duplicate/wildcard bans reported, and only crates.io sources allowed. Direct git/unknown registries fail the check.
+- Validation: `cargo fmt --all -- --check`, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit` and `cargo deny check` all green.
+
+### CI, v0.3.0 release and dependency PR triage (2026-12-27)
+- User decision: defer crates.io publishing to reduce maintenance; GitHub Release binaries are the primary distribution. Add x86_64 macOS and aarch64 Linux artifacts. Document mise installs from both release binaries and tagged Git source.
+- Fixed macOS-only PTY assertions that assumed full absolute paths/commands fit in fixed-width TUI panes; title prefixes and the complete selected filename remain covered. All 20 TUI PTY tests pass locally.
+- The v0.3.0 crates.io publish failed because the repository Actions secret was absent; the user chose not to publish to crates.io for now. Release CI was cancelled, so build jobs were skipped.
+- Full local quality gates pass: format, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit` and `cargo deny check`.
+- Nine open Dependabot PRs (#3–#11) still need the CI fix on GitHub and required reviews before merge; the older Pillow PR (#1) conflicts. No PRs were merged because the remote checks remain red and review requirements are unmet.
+- Removed the crates.io publish workflow and Cargo Binstall metadata. Release builds now target x86_64/ARM64 Linux, x86_64/ARM64 macOS and x86_64 Windows on native GitHub runners.
+- README install guidance now covers mise's raw GitHub release assets, mise's Cargo/Git source install, and a local source checkout; release notes no longer claim crates.io publication.
+- Validation: README mise TOML parses with all five platform mappings; formatting, strict Clippy, locked all-target tests, `cargo machete`, `cargo audit`, `cargo deny check`, and `git diff --check` pass. The expanded hosted release matrix still needs validation by a tag run.
+
+### Dependabot auto-merge (2026-12-27)
+- User requested automatically merging Dependabot updates after CI succeeds.
+- Repository auto-merge is disabled; the `main` ruleset requires one approval but does not require CI status checks. Automation must gate on successful CI explicitly and preserve the existing review requirement.
+- Added a `workflow_run` handler that enables squash auto-merge only after successful `ci` on the Dependabot PR's current head SHA. It uses only GitHub API metadata and does not check out or execute PR code.
+- Enabled repository auto-merge. The existing required approval remains in force; auto-merge waits for that review and does not bypass the ruleset.
+- Validation: repository API confirms auto-merge is enabled, the PR/SHA filter matches an open Dependabot PR, and `git diff --check` passes.
+
+### Dependency update task (complete, 2026-12-27)
+- User requested updating direct and transitive dependencies and a `mise run dep-update` task that discovers available updates, applies them one at a time, runs checks and commits each passing update before continuing, then reports successes and failures.
+- `mise run dep-update` uses `cargo-outdated` and `cargo-edit`, reports the initial update count and per-update progress, checks each candidate, reverts failures and commits passing updates.
+- Updated 9 direct and 29 transitive dependencies; `mise run check` passed for each committed update. Final dry run reports no available updates.
+- `r-efi` 5.3.0 -> 7.2.0 initially made no lockfile change; updating `getrandom` to 0.4.4 later removed that candidate from the graph.
+
+### PR review guidelines and PRs #2/#12 review (2026-12-27)
+- Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.
+- Security review found no concrete vulnerabilities in either PR.
+- Code review found no significant issues in PR #2. PR #12 has one medium-confidence bug: GUI `Child` handles are discarded in `src/interactive/prompt.rs`, so Unix processes may remain unreaped/zombie until process exit; the TUI has a similar existing pattern.
+- Added a concise pull-request review checklist to `AGENTS.md` and `.github/instructions/rust.instructions.md`, covering layered dependency direction and concern boundaries, Rust gates, security/filesystem/subprocess safety, platform parity, compatibility and test quality.
+- Architecture is layered as `main -> CLI/TUI frontend -> UI-free core`; the frontend-to-core direction is now enforced by `arch-lint`.
+
+### Architecture check (done, 2026-12-27)
+- Added pinned arch-lint 0.13.1 in mise and as a dedicated Ubuntu CI job; `mise run check` includes `cargo arch-lint check`.
+- Added `arch-lint.toml` to enforce frontend-to-core layering; disabled the unrelated default unwrap rule so the check stays architecture-focused.
+- Validation: full `mise run check` passes; arch-lint analyzes 34 Rust files and reports no violations. The dependency graph contains 62 frontend → core references.
+- Rule review: enabled `no-blanket-allow` and `no-block-on-in-async` as error gates; both pass with no findings. Deferred broader rules because current reports are noisy or conflict with this synchronous CLI/TUI and its existing public API documentation.

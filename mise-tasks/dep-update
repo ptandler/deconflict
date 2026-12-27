@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+dry_run=false
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--dry-run" ) ]]; then
+  echo "Usage: mise run dep-update [--dry-run]" >&2
+  exit 2
+fi
+if [[ $# -eq 1 ]]; then
+  dry_run=true
+fi
+
+if ! git diff --cached --quiet; then
+  echo "Error: staged changes detected. Commit or unstage them first." >&2
+  exit 1
+fi
+if ! git diff --quiet -- Cargo.toml Cargo.lock; then
+  echo "Error: Cargo.toml or Cargo.lock has local changes. Commit or stash them first." >&2
+  exit 1
+fi
+
+for command in cargo mise python; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "Error: required command '$command' was not found." >&2
+    exit 1
+  fi
+done
+if ! cargo upgrade --help >/dev/null 2>&1; then
+  echo "Error: cargo upgrade is required (install with: mise install cargo:cargo-edit)." >&2
+  exit 1
+fi
+if ! cargo outdated --help >/dev/null 2>&1; then
+  echo "Error: cargo outdated is required (install with: mise install cargo:cargo-outdated)." >&2
+  exit 1
+fi
+
+updates_json="$(mktemp)"
+candidates_file="$(mktemp)"
+attempted_file="$(mktemp)"
+known_file="$(mktemp)"
+trap 'rm -f "$updates_json" "$candidates_file" "$attempted_file" "$known_file"' EXIT
+
+refresh_candidates() {
+  if ! cargo outdated --format json >"$updates_json"; then
+    echo "Error: failed to check for dependency updates." >&2
+    return 1
+  fi
+  python -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    data = json.load(source)
+rows = data if isinstance(data, list) else data.get("dependencies", [])
+if not isinstance(rows, list):
+    raise SystemExit("Unexpected cargo-outdated JSON structure")
+
+with open(sys.argv[2], encoding="utf-8") as source:
+    attempted = {tuple(line.rstrip("\n").split("\t")) for line in source}
+
+direct = {}
+transitive = {}
+for row in rows:
+    path = row.get("name", "")
+    name = path.rsplit("->", 1)[-1]
+    current = str(row.get("project") or "")
+    is_direct = "->" not in path
+    target = str(row.get("latest") or "") if is_direct else str(row.get("compat") or "")
+    kind = "direct" if is_direct else "transitive"
+    key = (kind, name, current)
+    if name and target not in ("", "---", "Removed", current) and key not in attempted:
+        target_map = direct if is_direct else transitive
+        target_map.setdefault(key, target)
+
+for packages in (direct, transitive):
+    for (kind, name, current), target in packages.items():
+        print("\t".join((kind, name, current, target)))
+' "$updates_json" "$attempted_file" >"$candidates_file"
+}
+
+if ! refresh_candidates; then
+  echo "Error: could not parse cargo-outdated results." >&2
+  exit 1
+fi
+
+if [[ ! -s "$candidates_file" ]]; then
+  echo "No dependency updates available."
+  exit 0
+fi
+
+while IFS=$'\t' read -r kind name current target; do
+  printf '%s\t%s\t%s\n' "$kind" "$name" "$current" >>"$known_file"
+done <"$candidates_file"
+total_updates="$(wc -l <"$known_file")"
+processed=0
+echo "Available dependency updates: $total_updates"
+while IFS=$'\t' read -r kind name current target; do
+  printf '  %s (%s) %s -> %s\n' "$name" "$kind" "$current" "$target"
+done <"$candidates_file"
+if [[ "$dry_run" == true ]]; then
+  echo "Dry run: no dependencies changed."
+  exit 0
+fi
+
+successful=()
+failed=()
+report_progress() {
+  printf 'Progress: %d/%d updates attempted.\n' "$processed" "$total_updates"
+}
+
+while true; do
+  if ! refresh_candidates; then
+    echo "Error: failed to refresh available dependency updates." >&2
+    exit 1
+  fi
+  while IFS=$'\t' read -r kind name current target; do
+    key="$kind"$'\t'"$name"$'\t'"$current"
+    if ! grep -Fqx -- "$key" "$known_file"; then
+      printf '%s\n' "$key" >>"$known_file"
+      total_updates=$((total_updates + 1))
+      printf 'New dependency update found; total is now %d.\n' "$total_updates"
+    fi
+  done <"$candidates_file"
+  if [[ ! -s "$candidates_file" ]]; then
+    break
+  fi
+  IFS=$'\t' read -r kind name current target <"$candidates_file"
+  printf '%s\t%s\t%s\n' "$kind" "$name" "$current" >>"$attempted_file"
+
+  processed=$((processed + 1))
+  echo
+  printf 'Progress %d/%d: updating %s (%s, %s -> %s)...\n' \
+    "$processed" "$total_updates" "$name" "$kind" "$current" "$target"
+  stage="lockfile update"
+  if [[ "$kind" == direct ]]; then
+    stage="manifest upgrade"
+    cargo upgrade --incompatible allow --package "$name" || {
+      git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
+      failed+=("$name ($current -> $target): $stage")
+      echo "  Failed during $stage; reverted this update."
+      report_progress
+      continue
+    }
+    stage="lockfile update"
+    update_spec="$name@$target"
+  else
+    update_spec="$name@$current"
+  fi
+
+  if cargo update --package "$update_spec" &&
+    { stage="quality checks"; mise run check; }; then
+    if git diff --quiet -- Cargo.toml Cargo.lock; then
+      echo "  Failed: no manifest or lockfile change was made."
+      failed+=("$name ($current -> $target): no change")
+      report_progress
+      continue
+    fi
+
+    stage="commit"
+    if git add -- Cargo.toml Cargo.lock &&
+      git commit --only -m "chore(deps): update $name to $target" \
+        -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>" \
+        -- Cargo.toml Cargo.lock; then
+      successful+=("$name ($current -> $target)")
+    else
+      git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
+      failed+=("$name ($current -> $target): commit")
+      echo "  Failed to commit this update; reverted it."
+    fi
+  else
+    git restore --source=HEAD --staged --worktree -- Cargo.toml Cargo.lock
+    failed+=("$name ($current -> $target): $stage")
+    echo "  Failed during $stage; reverted this update."
+  fi
+  report_progress
+  if ! git diff --quiet -- Cargo.toml Cargo.lock ||
+    ! git diff --cached --quiet -- Cargo.toml Cargo.lock; then
+    echo "Error: Cargo files are not clean after processing $name; stopping." >&2
+    exit 1
+  fi
+done
+if [[ "$processed" -lt "$total_updates" ]]; then
+  resolved=$((total_updates - processed))
+  printf 'Progress: %d/%d complete (%d updates were resolved by earlier dependency updates).\n' \
+    "$total_updates" "$total_updates" "$resolved"
+else
+  printf 'Progress: %d/%d complete.\n' "$processed" "$total_updates"
+fi
+
+echo
+echo "Successfully applied:"
+if [[ ${#successful[@]} -eq 0 ]]; then
+  echo "  (none)"
+else
+  printf '  %s\n' "${successful[@]}"
+fi
+echo "Failed:"
+if [[ ${#failed[@]} -eq 0 ]]; then
+  echo "  (none)"
+else
+  printf '  %s\n' "${failed[@]}"
+fi
+
+[[ ${#failed[@]} -eq 0 ]]

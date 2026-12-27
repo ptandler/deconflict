@@ -3,6 +3,7 @@ pub mod actions;
 pub mod analysis;
 pub mod cache;
 pub mod config;
+mod digest;
 pub mod media;
 pub mod paths;
 pub mod patterns;
