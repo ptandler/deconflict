@@ -430,6 +430,14 @@ impl Session {
         self.scan_result.is_some()
     }
 
+    pub(super) fn has_conflicts(&self) -> bool {
+        !self.groups.is_empty()
+    }
+
+    pub(super) fn scan_has_no_conflicts(&self) -> bool {
+        matches!(&self.scan_result, Some(Ok(scan)) if scan.groups.is_empty())
+    }
+
     pub(super) fn analysis_complete(&self) -> bool {
         self.analysis_finished
     }

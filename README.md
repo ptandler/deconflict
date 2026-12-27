@@ -52,6 +52,7 @@ mise run build
 ```sh
 deconflict                       # scan configured dirs, then interactive resolution/TUI
 deconflict ~/Sync                # scan a specific dir
+deconflict /etc --tui-if-conflicts # skip the TUI when no conflicts are found
 deconflict scan --progress       # list conflicts with live progress
 deconflict resolve --tui         # full-screen TUI
 deconflict resolve --no-tui      # CLI resolver
@@ -59,6 +60,8 @@ deconflict resolve --dry-run     # preview without touching the filesystem
 deconflict config tools          # show detected external tools
 deconflict --help                # all commands and options
 ```
+
+With `--tui-if-conflicts`, a completed scan with no conflicts skips the TUI. Scan errors are still reported and return a failure status.
 
 ## TUI
 

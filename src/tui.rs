@@ -35,6 +35,7 @@ pub(crate) struct TuiOptions<'a> {
     pub(crate) refresh: bool,
     pub(crate) dry_run: bool,
     pub(crate) show_progress: bool,
+    pub(crate) tui_if_conflicts: bool,
 }
 
 pub(crate) fn run(cli: &Cli, options: TuiOptions<'_>) -> Result<(), String> {
@@ -61,6 +62,33 @@ pub(crate) fn run(cli: &Cli, options: TuiOptions<'_>) -> Result<(), String> {
             dry_run: options.dry_run,
         },
     })?;
+
+    if options.tui_if_conflicts {
+        let progress = ScanProgress::new(options.show_progress, session.estimated_file_count())
+            .without_finish_message();
+        while !session.has_conflicts()
+            && !session.scan_complete()
+            && session.worker_error().is_none()
+        {
+            session.poll(Duration::from_millis(50));
+            let status = session.status();
+            let (analyses_done, analyses_queued) = session.group_analysis_counts();
+            progress.update_display(
+                status.files,
+                status.directories,
+                analyses_done,
+                analyses_queued,
+                status.current_path.as_deref(),
+                session.elapsed(),
+            );
+        }
+        progress.finish_display("");
+        if session.scan_has_no_conflicts() {
+            session.finish()?;
+            println!("no conflicts found");
+            return Ok(());
+        }
+    }
 
     let mut terminal = enter_terminal()?;
     let mut app = App::new();

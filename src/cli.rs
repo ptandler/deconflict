@@ -16,6 +16,12 @@ pub(crate) struct Cli {
     #[arg(
         long,
         global = true,
+        help = "Start the TUI only if the scan finds conflicts"
+    )]
+    pub(crate) tui_if_conflicts: bool,
+    #[arg(
+        long,
+        global = true,
         help = "Force the interactive CLI instead of the TUI in bare mode"
     )]
     pub(crate) no_tui: bool,

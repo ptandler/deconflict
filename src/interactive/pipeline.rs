@@ -43,6 +43,7 @@ pub(crate) fn run_bare_cli(cli: &Cli) -> Result<(), String> {
                 refresh: false,
                 dry_run: false,
                 show_progress: true,
+                tui_if_conflicts: cli.tui_if_conflicts,
             },
         );
     }
