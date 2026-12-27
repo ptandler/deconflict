@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
 ### Added
 - CI and `mise run check` now run `cargo audit`, `cargo deny check` and `cargo machete` alongside formatting, Clippy and tests.
 - Dependabot checks Cargo and GitHub Actions weekly with a 7-day release cooldown.
