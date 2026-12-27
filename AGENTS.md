@@ -51,7 +51,8 @@ plans/           main migration plan and related plans
 
 ## Pull request review guidelines
 
-- Verify architecture fit: UI-free core stays in `src/lib.rs` modules, CLI/TUI concerns stay in frontends, mutations remain in `resolve.rs`, cache writes in `cache.rs`, and discovery remains in `scan.rs`.
+- Verify concern boundaries: mutations remain in `src/resolve.rs`, cache writes in `src/cache.rs`, discovery/scheduling in `src/scan.rs`, and config/path parsing in `src/config.rs`/`src/paths.rs`. Flag UI presentation, mutation, or terminal behavior leaking into core modules.
+- Architecture is currently reviewed manually; no deterministic dependency/module-boundary tool or CI architecture test is configured. Add or run a boundary test/linter before approving structural changes that rely on it. `cargo-machete` and `cargo-deny` check dependencies/supply-chain concerns, not module direction.
 - Apply Rust quality gates: `cargo fmt --all -- --check`, `cargo test --all-targets --locked`, strict Clippy, and release executable contracts for CLI changes. Prefer typed errors, `?`, ownership, bounded concurrency, deterministic output, and focused public APIs.
 - Check security explicitly: path traversal, symlinks and canonicalization, destructive operations, backup-first mutation, TOCTOU races, external subprocess arguments/stdin, terminal raw modes, process reaping, secrets, and unsafe code.
 - Check platform parity, especially Windows: case-insensitive exclusions, verbatim/UNC paths, `HOME`/`USERPROFILE`, line endings, PTY/ConPTY limits, file metadata, path separators, and GUI process behavior.
