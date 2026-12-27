@@ -499,3 +499,9 @@ Status (2026-12-08): complete.
 - Changed the empty-result gate to run `Session::finish()` even with scan errors, so its existing incomplete-scan error is reported and the command exits nonzero without entering the TUI. Scans with conflicts still show the TUI and its error view.
 - Added a PTY regression for an empty but incomplete scan.
 - Validation: format, all 195 Rust tests, strict Clippy, release build, and `git diff --check` passed. A release PTY run against `/etc` reported the incomplete scan, exited 2, and did not enter the TUI.
+
+### Feature merge and worktree cleanup — done (2026-12-27)
+- User requested merging `--tui-if-conflicts` to `main` and cleaning up old worktrees and branches after PR #2 merged.
+- Merged the feature into `main`; all 208 Rust tests, formatting, and `git diff --check` passed after the merge.
+- Removed the temporary feature and PR #2 worktrees and their local branches, plus the already-merged `pr-2` branch. Kept main's newer workflow pins; the old PR #2 integration branch had stale pin downgrades.
+- Retained the PR #2 integration record: its Windows path/config/cache/backup fixes are merged and validated.
