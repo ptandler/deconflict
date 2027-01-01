@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated 9 direct and 29 transitive Cargo dependencies.
 
 ### Fixed
+- `mise run dep-update` now selects package versions with Cargo's `--precise` option instead of treating an unavailable target version as an existing package ID.
 - Windows default config, cache and backup paths now fall back to `USERPROFILE` when `HOME` is unset, and `~/` paths expand correctly.
 - Windows canonical paths no longer include the `\\?\` verbatim prefix in output, reports and decision logs.
 - The scan summary no longer prints `conflict group(s)s`.

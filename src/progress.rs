@@ -629,9 +629,13 @@ mod tests {
         let message = progress.message();
         let mut lines = message.lines().map(str::to_string);
         let status = lines.next().unwrap();
-        assert!(status.contains("discovery 5525 files (est. 5525)"));
+        assert!(
+            status.contains("discovery 5525 files (est. 5525)")
+                || status.contains("discovery 5525/5525 files"),
+            "{status}"
+        );
         assert!(status.contains("dirs 862"));
-        assert!(status.contains("analysis 43/45 conflicts"));
+        assert!(status.contains("analysis 43/45"));
         assert_eq!(lines.next().as_deref(), Some("/scan/file"));
         assert!(lines.next().is_none());
     }

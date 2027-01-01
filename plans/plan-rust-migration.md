@@ -473,6 +473,9 @@ Status (2026-12-08): complete.
 - `mise run dep-update` uses `cargo-outdated` and `cargo-edit`, reports the initial update count and per-update progress, checks each candidate, reverts failures and commits passing updates.
 - Updated 9 direct and 29 transitive dependencies; `mise run check` passed for each committed update. Final dry run reports no available updates.
 - `r-efi` 5.3.0 -> 7.2.0 initially made no lockfile change; updating `getrandom` to 0.4.4 later removed that candidate from the graph.
+- 2027-01-01: User reported `cargo update --package serde_json@1.0.158` did not match a package because that version was not yet in the lockfile. `mise run check` passes in this checkout; use Cargo's `--precise` selector and verify with a dry run.
+- Fixed the updater to select by package name and pass the desired version using `--precise`; this works for direct and transitive updates before the target version is in `Cargo.lock`.
+- Reproduced the old command's failure and confirmed `cargo update --package serde_json --precise 1.0.158 --dry-run` resolves the requested update.
 
 ### PR review guidelines and PRs #2/#12 review (2026-12-27)
 - Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.
@@ -505,3 +508,9 @@ Status (2026-12-08): complete.
 - Merged the feature into `main`; all 208 Rust tests, formatting, and `git diff --check` passed after the merge.
 - Removed the temporary feature and PR #2 worktrees and their local branches, plus the already-merged `pr-2` branch. Kept main's newer workflow pins; the old PR #2 integration branch had stale pin downgrades.
 - Retained the PR #2 integration record: its Windows path/config/cache/backup fixes are merged and validated.
+
+### Progress-label test — done (2027-01-01)
+- User reported `progress_labels_distinguish_discovery_from_analysis` failing on `main`.
+- The test asserts the wide-terminal wording, but `set_progress_message` chooses compact wording when stderr is under 100 columns. Keep the implementation and make the assertion accept either width-dependent format.
+- Updated the regression assertion to accept wide and compact discovery labels while still checking directory and analysis counters.
+- Validation: the focused test and full `mise run check` pass.

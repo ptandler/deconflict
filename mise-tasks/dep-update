@@ -142,12 +142,9 @@ while true; do
       continue
     }
     stage="lockfile update"
-    update_spec="$name@$target"
-  else
-    update_spec="$name@$current"
   fi
 
-  if cargo update --package "$update_spec" &&
+  if cargo update --package "$name" --precise "$target" &&
     { stage="quality checks"; mise run check; }; then
     if git diff --quiet -- Cargo.toml Cargo.lock; then
       echo "  Failed: no manifest or lockfile change was made."
