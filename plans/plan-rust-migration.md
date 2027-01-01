@@ -474,8 +474,10 @@ Status (2026-12-08): complete.
 - Updated 9 direct and 29 transitive dependencies; `mise run check` passed for each committed update. Final dry run reports no available updates.
 - `r-efi` 5.3.0 -> 7.2.0 initially made no lockfile change; updating `getrandom` to 0.4.4 later removed that candidate from the graph.
 - 2027-01-01: User reported `cargo update --package serde_json@1.0.158` did not match a package because that version was not yet in the lockfile. `mise run check` passes in this checkout; use Cargo's `--precise` selector and verify with a dry run.
-- Fixed the updater to select by package name and pass the desired version using `--precise`; this works for direct and transitive updates before the target version is in `Cargo.lock`.
+- Fixed the updater to select by package name/current lockfile version and pass the desired version using `--precise`; this works for direct and transitive updates before the target version is in `Cargo.lock`.
 - Reproduced the old command's failure and confirmed `cargo update --package serde_json --precise 1.0.158 --dry-run` resolves the requested update.
+- 2027-01-02: User reported ambiguous package selection when multiple locked versions share a name (`bitflags` 1.3.2 and 2.13.2). Refine the selector to include the currently locked version, then use `--precise` for the target.
+- Updated the selector to `name@current` plus `--precise target`; Cargo's dry run now selects `bitflags@2.13.2` unambiguously and resolves 2.13.4.
 
 ### PR review guidelines and PRs #2/#12 review (2026-12-27)
 - Reviewed PR #2 and PR #12 for architecture, Rust quality, security, cross-platform behavior, tests and compatibility.
